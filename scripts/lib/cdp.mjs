@@ -128,16 +128,17 @@ export async function abrirNavegador({ puerto = 5730 } = {}) {
     async enfocado() {
       return pagina.evaluar('(() => { const e = document.activeElement; return e ? (e.id || (e.name ? e.name + "=" + e.value : e.tagName.toLowerCase())) : null; })()');
     },
-    async captura(archivo, { completa = true } = {}) {
+    // recorte: { x, y, width, height } en píxeles CSS de la ventana (sin desplazamiento).
+    async captura(archivo, { completa = true, recorte = null } = {}) {
       const { writeFileSync } = await import('node:fs');
-      let clip;
-      if (completa) {
+      let clip = recorte ? { ...recorte, scale: 1 } : undefined;
+      if (completa && !recorte) {
         const m = await enviar('Page.getLayoutMetrics');
         const ancho = Math.ceil(m.cssLayoutViewport.clientWidth);
         const alto = Math.ceil(m.cssContentSize.height);
         clip = { x: 0, y: 0, width: ancho, height: alto, scale: 1 };
       }
-      const r = await enviar('Page.captureScreenshot', { format: 'png', captureBeyondViewport: completa, ...(clip ? { clip } : {}) });
+      const r = await enviar('Page.captureScreenshot', { format: 'png', captureBeyondViewport: completa && !recorte, ...(clip ? { clip } : {}) });
       writeFileSync(archivo, Buffer.from(r.data, 'base64'));
     },
     async cookie(nombre, valor, url) {

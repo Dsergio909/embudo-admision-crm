@@ -220,8 +220,32 @@ async function capturarLienzos(p, revisar) {
     await p.enviar('Input.dispatchKeyEvent', { type: 'keyDown', key: '1', code: 'Digit1', text: '1', windowsVirtualKeyCode: 49 });
     await p.enviar('Input.dispatchKeyEvent', { type: 'keyUp', key: '1', code: 'Digit1', windowsVirtualKeyCode: 49 });
     await esperar(1500);
-    await p.captura(join(CAPTURAS, archivo), { completa: false });
-    revisar('Lienzo de ' + id + ' capturado', existsSync(join(CAPTURAS, archivo)));
+    if (id !== 'EmbudoEntrada001') {
+      await p.captura(join(CAPTURAS, archivo), { completa: false });
+      revisar('Lienzo de ' + id + ' capturado', existsSync(join(CAPTURAS, archivo)));
+      continue;
+    }
+    // El flujo 01 es largo: entero no se lee al ancho del README. Va en dos tramos, cada uno recortado
+    // a sus nodos: hasta «Contacto listo» (validación, cupo, contacto y cola de revisión) y desde ahí.
+    const flujo = JSON.parse(readFileSync(join(RAIZ, 'workflows', '01_entrada.json'), 'utf8'));
+    const corte = flujo.nodes.find((n) => n.name === 'Contacto listo').position[0];
+    const tramos = [
+      ['05_n8n_01_entrada.png', flujo.nodes.filter((n) => n.position[0] <= corte)],
+      ['05_n8n_01_entrada_2.png', flujo.nodes.filter((n) => n.position[0] >= corte)],
+    ];
+    for (const [nombre, nodos] of tramos) {
+      const caja = await p.evaluar('(() => { const ids = ' + JSON.stringify(nodos.map((n) => n.id)) + '; const r = ids.map((id) => document.querySelector(".vue-flow__node[data-id=\\"" + id + "\\"]")).filter(Boolean).map((e) => e.getBoundingClientRect()); if (r.length !== ids.length) return null; return { x: Math.min(...r.map((a) => a.left)), y: Math.min(...r.map((a) => a.top)), x2: Math.max(...r.map((a) => a.right)), y2: Math.max(...r.map((a) => a.bottom)) }; })()');
+      if (!caja) { revisar('Tramo ' + nombre + ': encontré todos sus nodos en el lienzo', false); continue; }
+      // Margen para los nombres, que van debajo y a los lados de cada nodo.
+      const recorte = { x: Math.max(0, caja.x - 70), y: Math.max(0, caja.y - 40), width: caja.x2 - caja.x + 140, height: caja.y2 - caja.y + 90 };
+      // Los nodos del otro tramo que caen en el margen se ocultan (si no, salen cortados en el borde); sus líneas quedan.
+      const otros = flujo.nodes.filter((n) => !nodos.includes(n)).map((n) => '.vue-flow__node[data-id="' + n.id + '"]').join(',');
+      await p.evaluar('(() => { const s = document.createElement("style"); s.id = "ocultar-tramo"; s.textContent = ' + JSON.stringify(otros + '{visibility:hidden !important}') + '; document.head.appendChild(s); return true; })()');
+      await esperar(300);
+      await p.captura(join(CAPTURAS, nombre), { completa: false, recorte });
+      await p.evaluar('(() => { document.getElementById("ocultar-tramo").remove(); return true; })()');
+      revisar('Lienzo de ' + id + ' capturado (' + nombre + ')', existsSync(join(CAPTURAS, nombre)));
+    }
   }
 }
 

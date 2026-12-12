@@ -1,7 +1,7 @@
 {
-  "fecha": "2026-12-12T17:33:28.080Z",
-  "controles_revisados": 32,
-  "como_se_esperaba": 32,
+  "fecha": "2026-12-12T21:58:57.566Z",
+  "controles_revisados": 33,
+  "como_se_esperaba": 33,
   "controles": [
     {
       "que": "Las 4 cohortes aparecen en la lista",
@@ -120,7 +120,11 @@
       "ok": true
     },
     {
-      "que": "Lienzo de EmbudoEntrada001 capturado",
+      "que": "Lienzo de EmbudoEntrada001 capturado (05_n8n_01_entrada.png)",
+      "ok": true
+    },
+    {
+      "que": "Lienzo de EmbudoEntrada001 capturado (05_n8n_01_entrada_2.png)",
       "ok": true
     },
     {
