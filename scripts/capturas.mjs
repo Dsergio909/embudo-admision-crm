@@ -225,14 +225,18 @@ async function capturarLienzos(p, revisar) {
       revisar('Lienzo de ' + id + ' capturado', existsSync(join(CAPTURAS, archivo)));
       continue;
     }
-    // El flujo 01 es largo: entero no se lee al ancho del README. Va en dos tramos, cada uno recortado
-    // a sus nodos: hasta «Contacto listo» (validación, cupo, contacto y cola de revisión) y desde ahí.
+    // El flujo 01 es largo: entero, o en dos partes, los nombres de los nodos quedan de unos 5 px al ancho del
+    // README (900 px). Va en cuatro tramos, cada uno recortado a sus nodos y de unos 1.100 a 1.500 unidades
+    // del lienzo: validación, cupo y cola de revisión; contacto; negocio y Airtable; confirmación y respuesta.
     const flujo = JSON.parse(readFileSync(join(RAIZ, 'workflows', '01_entrada.json'), 'utf8'));
-    const corte = flujo.nodes.find((n) => n.name === 'Contacto listo').position[0];
-    const tramos = [
-      ['05_n8n_01_entrada.png', flujo.nodes.filter((n) => n.position[0] <= corte)],
-      ['05_n8n_01_entrada_2.png', flujo.nodes.filter((n) => n.position[0] >= corte)],
-    ];
+    const x = (nombre) => flujo.nodes.find((n) => n.name === nombre).position[0];
+    const cortes = [x('HubSpot: buscar contacto por correo'), x('HubSpot: buscar negocio por clave'), x('¿Falta la confirmación?')];
+    const desde = [-Infinity, ...cortes];
+    const hasta = [...cortes, Infinity];
+    const tramos = desde.map((d, i) => [
+      '05_n8n_01_entrada' + (i ? '_' + (i + 1) : '') + '.png',
+      flujo.nodes.filter((n) => n.position[0] >= d && n.position[0] < hasta[i]),
+    ]);
     for (const [nombre, nodos] of tramos) {
       const caja = await p.evaluar('(() => { const ids = ' + JSON.stringify(nodos.map((n) => n.id)) + '; const r = ids.map((id) => document.querySelector(".vue-flow__node[data-id=\\"" + id + "\\"]")).filter(Boolean).map((e) => e.getBoundingClientRect()); if (r.length !== ids.length) return null; return { x: Math.min(...r.map((a) => a.left)), y: Math.min(...r.map((a) => a.top)), x2: Math.max(...r.map((a) => a.right)), y2: Math.max(...r.map((a) => a.bottom)) }; })()');
       if (!caja) { revisar('Tramo ' + nombre + ': encontré todos sus nodos en el lienzo', false); continue; }

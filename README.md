@@ -53,10 +53,12 @@ flowchart LR
 | ![Informe del embudo](docs/capturas/08_informe.png) | ![Formulario en celular](docs/capturas/04_formulario_celular.png) |
 | El informe del embudo con los datos de la prueba | El formulario en un celular de 390 px |
 
-Los tres flujos en n8n (las imágenes van al doble de resolución). El flujo 01 va en dos partes: primero la validación, el cupo, el contacto y la cola de revisión; después el negocio, Airtable y la confirmación.
+Los tres flujos en n8n (las imágenes van al doble de resolución). El flujo 01 es largo y va en cuatro partes: la validación, el cupo y la cola de revisión; el contacto en HubSpot y las respuestas de revisión y de error; el negocio y Airtable; y la confirmación y la respuesta.
 
 ![Flujo 01 Entrada, primera parte](docs/capturas/05_n8n_01_entrada.png)
 ![Flujo 01 Entrada, segunda parte](docs/capturas/05_n8n_01_entrada_2.png)
+![Flujo 01 Entrada, tercera parte](docs/capturas/05_n8n_01_entrada_3.png)
+![Flujo 01 Entrada, cuarta parte](docs/capturas/05_n8n_01_entrada_4.png)
 ![Flujo 02 Seguimiento](docs/capturas/06_n8n_02_seguimiento.png)
 ![Flujo 03 Reporte](docs/capturas/07_n8n_03_reporte.png)
 
@@ -111,7 +113,7 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 
 **Casos borde.** Después del informe, la prueba hace 7 cosas que antes se le escapaban: la misma persona en otra cohorte (queda un negocio y una fila de Airtable en cada una, y la primera no pierde su cupo), dos personas que piden el último cupo al mismo tiempo (entra una y la otra va a revisión), Airtable que falla justo después de crear el negocio (la solicitud queda en revisión y, al reenviarla, entra y le llega la confirmación), un duplicado con otra ciudad (se actualiza en HubSpot y en Airtable), lo mismo de Airtable pero con otra persona que toma el último cupo antes del reenvío (la primera entra igual, porque ya tenía negocio), el correo de confirmación que no sale (al reenviar, sale una sola vez) y el correo que falla en el seguimiento (el recordatorio no se cuenta, el resumen queda pendiente y los dos salen en la corrida siguiente). Resultado: 7 de 7 casos borde como se esperaba.
 
-**El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 33 de 33 controles como se esperaba.
+**El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 35 de 35 controles como se esperaba.
 
 **Pruebas unitarias.** `npm test` corre 57 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en Linux en cada envío, junto con las de `proceso/`. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
 
