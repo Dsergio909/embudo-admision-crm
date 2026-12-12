@@ -22,9 +22,9 @@ Las solicitudes llegan por un formulario y alguien las copia a mano a una hoja d
 - copia al aspirante en Airtable,
 - y manda el correo de confirmación con el número de solicitud.
 
-Si falta algo, la cohorte ya no tiene cupos o la persona no autorizó el uso de sus datos, la solicitud va a la tabla `Revision_manual` de Airtable con el motivo escrito. Sin autorización no se guarda ningún dato personal.
+Si falta algo, la cohorte ya no tiene cupos o la persona no autorizó el uso de sus datos, la solicitud va a la tabla `Revision_manual` de Airtable con el motivo escrito. Sin autorización no se guarda ningún dato personal, tampoco en el historial de n8n: el flujo de entrada no guarda sus ejecuciones. Lo que se pierde es el diagnóstico paso a paso en n8n; si algo falla, el rastro es la fila de la cola, con el nodo y el mensaje del error.
 
-**2. Seguimiento (`workflows/02_seguimiento.json`).** Todos los días a las 8:00 revisa los negocios abiertos. Si uno lleva más de 3 días quieto en su etapa, le manda un recordatorio a la persona: máximo 2 y nunca dos el mismo día. Antes de enviar, vuelve a leer el negocio y anota el recordatorio en HubSpot. Así, si el flujo corre dos veces, el segundo no repite. También le manda al equipo un resumen, uno por día.
+**2. Seguimiento (`workflows/02_seguimiento.json`).** Todos los días a las 8:00 revisa los negocios abiertos. Si uno lleva más de 3 días quieto en su etapa, le manda un recordatorio a la persona: máximo 2 y nunca dos el mismo día. Antes de enviar, vuelve a leer el negocio y aparta el día en HubSpot, así una segunda corrida ese día no lo repite. El recordatorio se cuenta solo cuando el correo salió: si el envío falla, se libera el día y la siguiente corrida lo intenta otra vez. También le manda al equipo un resumen, uno por día, que queda pendiente hasta que el correo sale.
 
 **3. Reporte (`workflows/03_reporte.json`).** A las 8:30 cuenta cuántos negocios hay en cada etapa, cuántos llegaron a cada una, la conversión entre etapas y la mediana de días en cada etapa. Lo guarda en Airtable y arma un informe en HTML.
 
@@ -53,9 +53,10 @@ flowchart LR
 | ![Informe del embudo](docs/capturas/08_informe.png) | ![Formulario en celular](docs/capturas/04_formulario_celular.png) |
 | El informe del embudo con los datos de la prueba | El formulario en un celular de 390 px |
 
-Los tres flujos en n8n (las imágenes van al doble de resolución; el flujo 01 es largo y sus nombres se leen abriendo la imagen):
+Los tres flujos en n8n (las imágenes van al doble de resolución). El flujo 01 va en dos partes: primero la validación, el cupo, el contacto y la cola de revisión; después el negocio, Airtable y la confirmación.
 
-![Flujo 01 Entrada](docs/capturas/05_n8n_01_entrada.png)
+![Flujo 01 Entrada, primera parte](docs/capturas/05_n8n_01_entrada.png)
+![Flujo 01 Entrada, segunda parte](docs/capturas/05_n8n_01_entrada_2.png)
 ![Flujo 02 Seguimiento](docs/capturas/06_n8n_02_seguimiento.png)
 ![Flujo 03 Reporte](docs/capturas/07_n8n_03_reporte.png)
 
@@ -65,12 +66,12 @@ El mismo proceso dibujado en BPMN 2.0, antes y después de automatizarlo, está 
 
 ## Cómo correrlo
 
-Necesitas **Node 24** y Git. No hay que instalar paquetes: el repo no tiene dependencias, y n8n lo baja `npx` en su caché, sin instalar nada global. Esa caché sí ocupa espacio: con la caché de npm vacía, la primera prueba completa dejó unos 3,4 GB (3.399 MB, medido en mi PC; en Windows la caché vive en `C:`).
+Necesitas **Node 24** y Git; para `npm run capturas`, también Edge o Chrome. No hay que instalar paquetes: el repo no tiene dependencias, y n8n lo baja `npx` en su caché, sin instalar nada global. Esa caché sí ocupa espacio: con la caché de npm vacía, la primera prueba completa dejó unos 3,4 GB (3.399 MB, medido en mi PC; en Windows la caché vive en `C:`).
 
 ```bash
 git clone https://github.com/Dsergio909/embudo-admision-crm.git
 cd embudo-admision-crm
-npm test          # 45 pruebas, tarda unos segundos
+npm test          # 54 pruebas, tarda unos segundos
 npm run e2e       # la prueba completa con n8n de verdad
 ```
 
@@ -96,7 +97,9 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 - 6 duplicadas (el mismo correo con mayúsculas o espacios): no crearon nada.
 - Resultado: 60 de 60 como se esperaba.
 
-**Mandarlo todo otra vez.** Las 60 filas de nuevo: siguen 38 contactos, 38 negocios, 16 en revisión y 38 correos.
+**Mandarlo todo otra vez.** Las 60 filas de nuevo: siguen 38 contactos, 38 negocios y 38 correos. En revisión quedan 19: las 3 sin autorización vuelven a entrar como filas nuevas, porque sin datos no hay cómo saber que es la misma persona.
+
+**Nada personal en el historial de n8n.** Después de esas dos tandas, la base de n8n no guarda ninguna ejecución del flujo de entrada ni ningún correo de las solicitudes sin autorización.
 
 **Dos envíos al mismo tiempo.** La misma solicitud dos veces a la vez deja 1 contacto y 1 negocio. La búsqueda de HubSpot tarda en ver lo nuevo, así que el simulador la atrasa 1 segundo a propósito. Lo que evita el duplicado no es la búsqueda: es que HubSpot no acepta dos contactos con el mismo correo ni dos negocios con la misma clave de solicitud.
 
@@ -106,11 +109,11 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 
 **Cuadre del informe.** `scripts/cuadre.mjs` recalcula los indicadores con otro código, directo del CRM. Comparé 46 cifras del informe y de Airtable contra ese recálculo: 0 diferencias. De Airtable solo comparo lo que Airtable guarda; si falta la fila de una etapa, cuenta como diferencia. Las cifras del informe (por ejemplo, 80,0 % de conversión a «Contactado») salen de movimientos inventados: sirven para probar el cálculo, no dicen nada de un instituto real.
 
-**Casos borde.** Después del informe, la prueba hace 4 cosas que antes se le escapaban: la misma persona en otra cohorte (queda un negocio y una fila de Airtable en cada una, y la primera no pierde su cupo), dos personas que piden el último cupo al mismo tiempo (entra una y la otra va a revisión), Airtable que falla justo después de crear el negocio (la solicitud queda en revisión y, al reenviarla, entra y le llega la confirmación) y un duplicado con otra ciudad (se actualiza en HubSpot y en Airtable). Resultado: 4 de 4 casos borde como se esperaba.
+**Casos borde.** Después del informe, la prueba hace 7 cosas que antes se le escapaban: la misma persona en otra cohorte (queda un negocio y una fila de Airtable en cada una, y la primera no pierde su cupo), dos personas que piden el último cupo al mismo tiempo (entra una y la otra va a revisión), Airtable que falla justo después de crear el negocio (la solicitud queda en revisión y, al reenviarla, entra y le llega la confirmación), un duplicado con otra ciudad (se actualiza en HubSpot y en Airtable), lo mismo de Airtable pero con otra persona que toma el último cupo antes del reenvío (la primera entra igual, porque ya tenía negocio), el correo de confirmación que no sale (al reenviar, sale una sola vez) y el correo que falla en el seguimiento (el recordatorio no se cuenta, el resumen queda pendiente y los dos salen en la corrida siguiente). Resultado: 7 de 7 casos borde como se esperaba.
 
-**El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 32 de 32 controles como se esperaba.
+**El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 33 de 33 controles como se esperaba.
 
-**Pruebas unitarias.** `npm test` corre 45 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. Quedaron configuradas para correr en GitHub Actions junto con las de `proceso/`; la prueba completa se lanza a mano allá porque baja n8n cada vez. Como el repo todavía no está subido, Actions no ha corrido nunca.
+**Pruebas unitarias.** `npm test` corre 54 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en cada envío, junto con las de `proceso/`, y ya pasaron allá en Linux. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
 
 ## Cómo está armado
 
@@ -125,7 +128,7 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 | `config/` | Etapas del embudo, días para recordar y cohortes con sus cupos |
 | `pruebas/` | Las pruebas de `npm test` |
 | `proceso/` | El proceso dibujado en BPMN 2.0, antes y después, con sus propias pruebas (`cd proceso`, `npm ci` y `npm test`) |
-| `revision/` | Un script para que un modelo local de Ollama revise el repo como segunda opinión |
+| `revision/` | Un script para que un modelo local de Ollama revise el repo como segunda opinión (necesita Python 3.12, Ollama y una GPU NVIDIA libre) |
 
 Algunas decisiones:
 - **Las reglas viven en `src/`, no dentro de n8n.** Así se prueban con `npm test` y los flujos se regeneran. Una prueba falla si alguien cambia un nodo a mano.
@@ -140,10 +143,11 @@ Algunas decisiones:
 - **No lo he probado con cuentas reales.** Todo corre contra el simulador. Lo armé leyendo la documentación oficial, pero hay cosas que la documentación no dice y están marcadas como sin confirmar en [simulador/CONTRATO.md](simulador/CONTRATO.md). Por ejemplo, el nombre exacto de las propiedades con la fecha de entrada a cada etapa, o si el plan gratis de HubSpot deja crear una propiedad única.
 - **El webhook no tiene protección contra spam.** Cualquiera que conozca la dirección puede mandar solicitudes. Para publicarlo haría falta un captcha o un límite por dirección.
 - **La cola de revisión no se cierra sola.** Si una solicitud falló y luego entró bien, su fila en `Revision_manual` sigue como pendiente.
-- **Un correo que falla no se reintenta.** El recordatorio se anota en HubSpot antes de enviarlo, para no mandarlo dos veces si el flujo corre de nuevo. Si justo ese envío falla, el recordatorio cuenta como enviado sin haber llegado. Preferí eso a mandar de más, pero falta un aviso para ese caso. Con la confirmación pasa algo parecido: si el correo falla, la solicitud ya quedó en el CRM y la persona ve que quedó en revisión.
-- **El límite de Airtable no está simulado completo.** Airtable pide esperar 30 segundos después de un 429. El simulador no imita esa espera y los flujos reintentan 3 veces cada 2 segundos: con un 429 de verdad, la solicitud quedaría en revisión como error técnico. No se pierde, pero no entra sola.
+- **Un correo que falla se reintenta, pero no solo.** El recordatorio vuelve a salir en la siguiente corrida y el resumen en otra corrida del mismo día. La confirmación queda pendiente en Airtable y sale cuando la persona reenvía la ficha; mientras tanto ve que su solicitud quedó en revisión, aunque ya está en el CRM. Si el correo sale pero falla la anotación de después, la persona puede recibir ese correo dos veces: preferí eso a que no le llegue.
+- **El límite de Airtable no está simulado completo, y los flujos no lo aguantan.** Airtable pide esperar 30 segundos después de un 429 y n8n deja esperar como mucho 5 segundos entre intentos (y 5 intentos); los flujos reintentan 3 veces cada 2 segundos. Con un 429 de verdad, la solicitud iría a la cola de revisión, pero la cola está en la misma base de Airtable, que sigue bloqueada: tampoco queda guardada ahí. La persona ve «No pudimos registrar la solicitud» y sus datos siguen en el formulario para reenviarla. El simulador no imita esa espera.
+- **Si Airtable falla justo después de crear el negocio y otra persona toma el último cupo antes de que la primera reenvíe,** al reenviar se le repara su fila (el CRM manda) y la cohorte queda con un inscrito de más, a la vista en Airtable.
 - **El recordatorio sale en cualquier etapa abierta,** también en «Solicitud recibida», aunque nadie del equipo haya escrito todavía. Y el máximo de 2 es por negocio, no por etapa.
-- **Solo lo he corrido en Windows.** GitHub Actions está configurado, pero el repo todavía no está subido, así que nunca ha corrido allá. El e2e en Linux está sin comprobar.
+- **La prueba completa solo la he corrido en Windows.** Las pruebas unitarias y las de `proceso/` ya pasaron en GitHub Actions (Linux), pero el e2e allá no lo he lanzado: en Linux está sin comprobar.
 - **Los diagramas BPMN no se han abierto en Bizagi ni en Camunda.** Se validaron con bpmnlint y con el esquema oficial de OMG.
 - **El seguimiento lee los negocios una vez al día.** No usa los avisos en tiempo real de HubSpot.
 - **n8n por npm ya no es la forma recomendada.** Al bajarlo, npm avisa que el paquete está marcado como obsoleto desde la versión 3, que solo recibe arreglos de seguridad y que se use la imagen oficial de Docker. Aquí uso la 2.49.9 por npx porque corre sin instalar nada.

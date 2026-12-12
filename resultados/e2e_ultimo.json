@@ -1,6 +1,6 @@
 {
   "version_n8n": "2.49.9",
-  "fecha": "2026-12-12T17:16:42.381Z",
+  "fecha": "2026-12-12T21:51:25.865Z",
   "pasos": {
     "filas": {
       "total": 60,
@@ -456,10 +456,25 @@
         "contactos": 38,
         "negocios": 38,
         "aspirantes": 38,
-        "revision": 16,
+        "revision": 19,
         "confirmaciones": 38
       },
+      "esperado": {
+        "contactos": 38,
+        "negocios": 38,
+        "aspirantes": 38,
+        "revision": 19,
+        "confirmaciones": 38
+      },
+      "filas_nuevas_sin_autorizacion": 3,
+      "cola_sin_datos": true,
       "respuestas_coherentes": true
+    },
+    "privacidad": {
+      "ok": true,
+      "correos_buscados": 3,
+      "ejecuciones_entrada_guardadas": 0,
+      "filas_con_esos_correos": 0
     },
     "envio_simultaneo": {
       "ok": true,
@@ -704,8 +719,8 @@
     },
     "casos_borde": {
       "ok": true,
-      "casos": 4,
-      "bien": 4,
+      "casos": 7,
+      "bien": 7,
       "otra_cohorte": {
         "ok": true,
         "respuesta": "recibida",
@@ -737,6 +752,43 @@
         "respuesta": "recibida",
         "ciudad_hubspot": "Puerto Carreño",
         "ciudad_airtable": "Puerto Carreño"
+      },
+      "reparar_sin_cupo": {
+        "ok": true,
+        "primera": "en_revision",
+        "otra_persona": "recibida",
+        "al_reenviar": "recibida",
+        "motivos_al_reenviar": [],
+        "negocios": 1,
+        "filas_airtable": 1,
+        "confirmaciones": 1,
+        "inscritos": 19,
+        "cupos": 18
+      },
+      "confirmacion_falla": {
+        "ok": true,
+        "primera": "en_revision",
+        "al_reenviar": "recibida",
+        "tercera": "recibida (duplicado)",
+        "filas_airtable": 1,
+        "confirmaciones": 1
+      },
+      "correo_falla_en_seguimiento": {
+        "ok": true,
+        "contador_tras_fallo": "0",
+        "ultimo_tras_fallo": null,
+        "resumen_en_la_corrida_con_fallo": 0,
+        "recordatorios_segunda_corrida": 1,
+        "resumen_segunda_corrida": 1,
+        "contador_final": "1",
+        "respuesta": {
+          "http": 200,
+          "hoy": "2027-02-15",
+          "negocios_abiertos": 39,
+          "quietos": 39,
+          "recordatorios_enviados": 1,
+          "resumen_enviado": true
+        }
       }
     }
   },
@@ -744,12 +796,18 @@
     "contactos": 45,
     "negocios": 45,
     "aspirantes": 45,
-    "revision": 17,
+    "revision": 20,
     "confirmaciones": 45,
     "recordatorios": 66,
     "resumenes_equipo": 6
   },
+  "limite_airtable_429": {
+    "respuesta": "error",
+    "codigo_http": 500,
+    "en_revision_manual": 0,
+    "negocios": 0
+  },
   "ok": true,
-  "duracion_segundos": 198,
-  "linea": "E2E: 60/60 filas como se esperaba · idempotencia OK · simultáneo OK · fallos OK · seguimiento OK · cuadre OK · casos borde OK"
+  "duracion_segundos": 189,
+  "linea": "E2E: 60/60 filas como se esperaba · idempotencia OK · privacidad OK · simultáneo OK · fallos OK · seguimiento OK · cuadre OK · casos borde OK"
 }

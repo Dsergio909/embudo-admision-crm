@@ -34,7 +34,10 @@ test('cifras de las 60 solicitudes', () => {
 
 test('cifras de idempotencia, fallos, seguimiento y cuadre', () => {
   const d = p.idempotencia.despues;
-  contiene('siguen ' + d.contactos + ' contactos, ' + d.negocios + ' negocios, ' + d.revision + ' en revisión y ' + d.confirmaciones + ' correos');
+  contiene('siguen ' + d.contactos + ' contactos, ' + d.negocios + ' negocios y ' + d.confirmaciones + ' correos');
+  contiene('En revisión quedan ' + d.revision + ': las ' + p.idempotencia.filas_nuevas_sin_autorizacion + ' sin autorización');
+  assert.equal(p.idempotencia.cola_sin_datos, true);
+  assert.equal(p.privacidad.ok, true);
   const f = p.fallos;
   contiene('Metí ' + f.fallos_inyectados + ' fallos: ' + f.detalle_aplicados['429'] + ' por límite de velocidad (429), ' + f.detalle_aplicados['500'] + ' errores del servidor (500) y ' + f.detalle_aplicados.timeout + ' que no responde');
   contiene('Con ' + f.fallos_inyectados + ' fallos de las API');
