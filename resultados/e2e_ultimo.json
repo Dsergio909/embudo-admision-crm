@@ -1,6 +1,6 @@
 {
   "version_n8n": "2.49.9",
-  "fecha": "2026-12-12T21:51:25.865Z",
+  "fecha": "2026-12-12T22:02:34.909Z",
   "pasos": {
     "filas": {
       "total": 60,
@@ -808,6 +808,6 @@
     "negocios": 0
   },
   "ok": true,
-  "duracion_segundos": 189,
+  "duracion_segundos": 185,
   "linea": "E2E: 60/60 filas como se esperaba · idempotencia OK · privacidad OK · simultáneo OK · fallos OK · seguimiento OK · cuadre OK · casos borde OK"
 }
