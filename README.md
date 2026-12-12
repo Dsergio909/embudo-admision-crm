@@ -22,7 +22,7 @@ Las solicitudes llegan por un formulario y alguien las copia a mano a una hoja d
 - copia al aspirante en Airtable,
 - y manda el correo de confirmación con el número de solicitud.
 
-Si falta algo, la cohorte ya no tiene cupos o la persona no autorizó el uso de sus datos, la solicitud va a la tabla `Revision_manual` de Airtable con el motivo escrito. Sin autorización no se guarda ningún dato personal, tampoco en el historial de n8n: el flujo de entrada no guarda sus ejecuciones. Lo que se pierde es el diagnóstico paso a paso en n8n; si algo falla, el rastro es la fila de la cola, con el nodo y el mensaje del error.
+Si falta algo, la cohorte ya no tiene cupos o la persona no autorizó el uso de sus datos, la solicitud va a la tabla `Revision_manual` de Airtable con el motivo escrito. Sin autorización no se guarda ningún dato personal en HubSpot ni en Airtable, y n8n no guarda esas ejecuciones en su historial. Ojo: el archivo de la base de n8n puede conservar restos hasta que se compacta (abajo, en «Qué probé»). Lo que se pierde es el diagnóstico paso a paso en n8n; si algo falla, el rastro es la fila de la cola, con el nodo y el mensaje del error.
 
 **2. Seguimiento (`workflows/02_seguimiento.json`).** Todos los días a las 8:00 revisa los negocios abiertos. Si uno lleva más de 3 días quieto en su etapa, le manda un recordatorio a la persona: máximo 2 y nunca dos el mismo día. Antes de enviar, vuelve a leer el negocio y aparta el día en HubSpot, así una segunda corrida ese día no lo repite. El recordatorio se cuenta solo cuando el correo salió: si el envío falla, se libera el día y la siguiente corrida lo intenta otra vez. También le manda al equipo un resumen, uno por día, que queda pendiente hasta que el correo sale.
 
@@ -99,7 +99,7 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 
 **Mandarlo todo otra vez.** Las 60 filas de nuevo: siguen 38 contactos, 38 negocios y 38 correos. En revisión quedan 19: las 3 sin autorización vuelven a entrar como filas nuevas, porque sin datos no hay cómo saber que es la misma persona.
 
-**Nada personal en el historial de n8n.** Después de esas dos tandas, la base de n8n no guarda ninguna ejecución del flujo de entrada ni ningún correo de las solicitudes sin autorización.
+**Nada personal en n8n, con una condición.** Después de esas dos tandas, el historial de n8n no tiene ninguna ejecución del flujo de entrada ni ningún correo de las 3 solicitudes sin autorización. Pero n8n sí escribe la ejecución mientras corre y luego la borra, y SQLite no borra los bytes: buscando byte por byte, con n8n andando, el correo, el celular o los apellidos de esas personas sí aparecen en el archivo de la base. Al final, la prueba apaga n8n, compacta la base (`VACUUM`) y vuelve a buscar: no queda ninguno.
 
 **Dos envíos al mismo tiempo.** La misma solicitud dos veces a la vez deja 1 contacto y 1 negocio. La búsqueda de HubSpot tarda en ver lo nuevo, así que el simulador la atrasa 1 segundo a propósito. Lo que evita el duplicado no es la búsqueda: es que HubSpot no acepta dos contactos con el mismo correo ni dos negocios con la misma clave de solicitud.
 
@@ -149,6 +149,7 @@ Algunas decisiones:
 - **El recordatorio sale en cualquier etapa abierta,** también en «Solicitud recibida», aunque nadie del equipo haya escrito todavía. Y el máximo de 2 es por negocio, no por etapa.
 - **La prueba completa solo la he corrido en Windows.** En GitHub Actions las pruebas unitarias y las de `proceso/` corren en Linux en cada envío; el e2e allá solo se lanza a mano y no lo he lanzado: en Linux está sin comprobar.
 - **Los diagramas BPMN no se han abierto en Bizagi ni en Camunda.** Se validaron con bpmnlint y con el esquema oficial de OMG.
+- **La base de n8n guarda restos hasta que se compacta.** En la prueba la compacto con n8n apagado. En producción habría que hacerlo con regularidad, o activar `DB_SQLITE_VACUUM_ON_STARTUP`, que n8n trae para compactar al arrancar (no lo probé), o usar otra base de datos con el disco cifrado.
 - **El seguimiento lee los negocios una vez al día.** No usa los avisos en tiempo real de HubSpot.
 - **n8n por npm ya no es la forma recomendada.** Al bajarlo, npm avisa que el paquete está marcado como obsoleto desde la versión 3, que solo recibe arreglos de seguridad y que se use la imagen oficial de Docker. Aquí uso la 2.49.9 por npx porque corre sin instalar nada.
 

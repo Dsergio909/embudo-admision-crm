@@ -1,6 +1,6 @@
 {
   "version_n8n": "2.49.9",
-  "fecha": "2026-12-12T22:02:34.909Z",
+  "fecha": "2026-12-12T22:33:46.170Z",
   "pasos": {
     "filas": {
       "total": 60,
@@ -474,7 +474,19 @@
       "ok": true,
       "correos_buscados": 3,
       "ejecuciones_entrada_guardadas": 0,
-      "filas_con_esos_correos": 0
+      "filas_con_esos_correos": 0,
+      "textos_buscados_en_bruto": 18,
+      "en_bruto_con_n8n_andando": {
+        "textos_encontrados": 3,
+        "archivos": [
+          ".n8n/database.sqlite-wal"
+        ]
+      },
+      "en_bruto_tras_compactar": {
+        "textos_encontrados": 0,
+        "archivos": []
+      },
+      "en_disco_ok": true
     },
     "envio_simultaneo": {
       "ok": true,
@@ -808,6 +820,6 @@
     "negocios": 0
   },
   "ok": true,
-  "duracion_segundos": 185,
+  "duracion_segundos": 190,
   "linea": "E2E: 60/60 filas como se esperaba · idempotencia OK · privacidad OK · simultáneo OK · fallos OK · seguimiento OK · cuadre OK · casos borde OK"
 }

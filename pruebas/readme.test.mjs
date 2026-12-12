@@ -38,6 +38,14 @@ test('cifras de idempotencia, fallos, seguimiento y cuadre', () => {
   contiene('En revisión quedan ' + d.revision + ': las ' + p.idempotencia.filas_nuevas_sin_autorizacion + ' sin autorización');
   assert.equal(p.idempotencia.cola_sin_datos, true);
   assert.equal(p.privacidad.ok, true);
+  // El README dice que, con n8n andando, los datos sí aparecen en bruto y que tras compactar no queda ninguno.
+  const pr = p.privacidad;
+  contiene('ningún correo de las ' + pr.correos_buscados + ' solicitudes sin autorización');
+  contiene('sí aparecen en el archivo de la base');
+  assert.ok(pr.en_bruto_con_n8n_andando.textos_encontrados > 0, 'El README dice que con n8n andando aparecen restos, y la corrida no encontró ninguno');
+  contiene('compacta la base (`VACUUM`) y vuelve a buscar: no queda ninguno');
+  assert.equal(pr.en_disco_ok, true);
+  assert.equal(pr.en_bruto_tras_compactar.textos_encontrados, 0);
   const f = p.fallos;
   contiene('Metí ' + f.fallos_inyectados + ' fallos: ' + f.detalle_aplicados['429'] + ' por límite de velocidad (429), ' + f.detalle_aplicados['500'] + ' errores del servidor (500) y ' + f.detalle_aplicados.timeout + ' que no responde');
   contiene('Con ' + f.fallos_inyectados + ' fallos de las API');

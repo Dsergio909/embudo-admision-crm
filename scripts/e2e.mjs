@@ -6,8 +6,9 @@
 // 5) Seguimiento: con fechas simuladas, cada recordatorio sale una sola vez y máximo 2.
 // 6) Cuadre: cada cifra del informe se recalcula aparte desde el estado del simulador.
 // 7) Casos borde: otra cohorte, el último cupo a la vez, Airtable que falla tras crear el negocio y un duplicado que actualiza.
+// 8) Privacidad en disco: con n8n apagado y su base compactada, no queda ningún byte de quien no autorizó.
 // Uso: npm run e2e
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { leerCsv, fechaEspanolAIso } from './lib/csv.mjs';
@@ -153,11 +154,49 @@ function historialN8n(carpeta, correos) {
   }
 }
 
+// Busca los datos de quien no autorizó byte por byte en todos los archivos de la carpeta de n8n (base, -wal,
+// bitácoras), también en las páginas libres que SQLite no borra. Devuelve en qué archivos aparece cada dato.
+function buscarEnBruto(carpeta, terminos) {
+  const recorrer = (d) => readdirSync(d).flatMap((f) => { const r = join(d, f); return statSync(r).isDirectory() ? recorrer(r) : [r]; });
+  const hallazgos = [];
+  for (const archivo of recorrer(carpeta)) {
+    const bytes = readFileSync(archivo);
+    for (const t of terminos) {
+      if (bytes.includes(Buffer.from(t, 'utf8')) || bytes.includes(Buffer.from(t, 'utf16le'))) hallazgos.push({ archivo: archivo.slice(carpeta.length + 1), dato: t });
+    }
+  }
+  return {
+    textos_encontrados: new Set(hallazgos.map((h) => h.dato)).size,
+    archivos: [...new Set(hallazgos.map((h) => h.archivo.replace(/\\/g, '/')))].sort(),
+  };
+}
+
+// Con n8n apagado: pasa el -wal a la base, deja el modo de diario normal (borra el -wal) y compacta (VACUUM),
+// que reescribe el archivo sin las páginas libres. n8n vuelve a poner el modo WAL cuando arranca.
+async function compactarBaseN8n(carpeta) {
+  const ruta = join(carpeta, '.n8n', 'database.sqlite');
+  for (let intento = 1; ; intento++) {
+    try {
+      const db = new DatabaseSync(ruta);
+      try {
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE; VACUUM;');
+      } finally {
+        db.close();
+      }
+      return;
+    } catch (e) {
+      if (intento >= 10) throw e; // Windows puede tardar en soltar el archivo después de cerrar n8n
+      await esperar(1000);
+    }
+  }
+}
+
 async function main() {
   const resultado = { version_n8n: VERSION_N8N, fecha: new Date().toISOString(), pasos: {} };
   const demo = await levantarDemo({ nombre: 'e2e', retrasoBusquedaMs: RETRASO_BUSQUEDA_MS, log });
   const bandeja = BANDEJA;
   let exito = false;
+  let apagado = false;
   try {
 
     // ---------- 1) las 60 filas ----------
@@ -204,9 +243,17 @@ async function main() {
     const correosSinAutorizacion = filas.filter((f) => f.esperado === 'revision:sin_autorizacion').map((f) => correoNormal(f.correo)).filter(Boolean);
     await esperar(1000);
     const historial = historialN8n(demo.carpetaN8n, correosSinAutorizacion);
+    // En bruto: SQLite no borra los bytes de una fila borrada, quedan en páginas libres y en el -wal hasta que se
+    // compacta la base. Se mide aquí (con n8n andando) y otra vez al final, con n8n apagado y la base compactada.
+    // Cada dato como llegó, en minúsculas, con escapes \u de JSON y, el celular, también solo con sus 10 dígitos.
+    const conEscapes = (t) => t.replace(/[^\x00-\x7f]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+    const terminosSinAutorizacion = [...new Set(filas.filter((f) => f.esperado === 'revision:sin_autorizacion')
+      .flatMap((f) => [f.correo, f.celular, f.celular.replace(/\D/g, '').slice(-10), f.apellidos, f.apellidos.toLowerCase(), conEscapes(f.apellidos)])
+      .filter(Boolean))];
+    const enBrutoAndando = buscarEnBruto(demo.carpetaN8n, terminosSinAutorizacion);
     const privacidadOk = !historial.error && historial.ejecuciones_entrada_guardadas === 0 && historial.filas_con_esos_correos === 0 && correosSinAutorizacion.length > 0;
-    resultado.pasos.privacidad = { ok: privacidadOk, correos_buscados: correosSinAutorizacion.length, ...historial };
-    log('Privacidad: ' + (privacidadOk ? 'OK' : 'FALLA') + ' · historial de n8n ' + JSON.stringify(historial));
+    resultado.pasos.privacidad = { ok: privacidadOk, correos_buscados: correosSinAutorizacion.length, ...historial, textos_buscados_en_bruto: terminosSinAutorizacion.length, en_bruto_con_n8n_andando: enBrutoAndando };
+    log('Privacidad: ' + (privacidadOk ? 'OK' : 'FALLA') + ' · historial de n8n ' + JSON.stringify(historial) + ' · en bruto, con n8n andando: ' + enBrutoAndando.textos_encontrados + ' de ' + terminosSinAutorizacion.length + ' textos buscados, en ' + JSON.stringify(enBrutoAndando.archivos));
 
     // ---------- 3) envío simultáneo ----------
     const extra = leerCsv(readFileSync(join(RAIZ, 'datos/solicitudes_fallos.csv'), 'utf8'));
@@ -471,11 +518,26 @@ async function main() {
     };
     log('Límite conocido, Airtable con 429 sostenido: ' + JSON.stringify(resultado.limite_airtable_429));
 
-    const todo = filasOk === filas.length && totalesOk && idempotenciaOk && privacidadOk && simultaneoOk && fallosOk && seguimientoOk && cuadreOk && bordesOk;
+    // ---------- 8) privacidad en disco: con n8n apagado y la base compactada no queda ningún byte ----------
+    await demo.apagar({ borrarCarpeta: false });
+    apagado = true;
+    let compactada = null;
+    try {
+      await compactarBaseN8n(demo.carpetaN8n);
+      compactada = buscarEnBruto(demo.carpetaN8n, terminosSinAutorizacion);
+    } catch (e) {
+      compactada = { error: e.message };
+    }
+    const enDiscoOk = !compactada.error && compactada.textos_encontrados === 0;
+    resultado.pasos.privacidad.en_bruto_tras_compactar = compactada;
+    resultado.pasos.privacidad.en_disco_ok = enDiscoOk;
+    log('Privacidad en disco: ' + (enDiscoOk ? 'OK' : 'FALLA') + ' · con n8n apagado y la base compactada ' + JSON.stringify(compactada));
+
+    const todo = filasOk === filas.length && totalesOk && idempotenciaOk && privacidadOk && enDiscoOk && simultaneoOk && fallosOk && seguimientoOk && cuadreOk && bordesOk;
     resultado.ok = todo;
     exito = todo;
     resultado.duracion_segundos = Math.round((Date.now() - inicio) / 1000);
-    resultado.linea = 'E2E: ' + filasOk + '/' + filas.length + ' filas como se esperaba · idempotencia ' + (idempotenciaOk ? 'OK' : 'FALLA') + ' · privacidad ' + (privacidadOk ? 'OK' : 'FALLA') + ' · simultáneo ' + (simultaneoOk ? 'OK' : 'FALLA') + ' · fallos ' + (fallosOk ? 'OK' : 'FALLA') + ' · seguimiento ' + (seguimientoOk ? 'OK' : 'FALLA') + ' · cuadre ' + (cuadreOk ? 'OK' : 'FALLA') + ' · casos borde ' + (bordesOk ? 'OK' : 'FALLA');
+    resultado.linea = 'E2E: ' + filasOk + '/' + filas.length + ' filas como se esperaba · idempotencia ' + (idempotenciaOk ? 'OK' : 'FALLA') + ' · privacidad ' + (privacidadOk && enDiscoOk ? 'OK' : 'FALLA') + ' · simultáneo ' + (simultaneoOk ? 'OK' : 'FALLA') + ' · fallos ' + (fallosOk ? 'OK' : 'FALLA') + ' · seguimiento ' + (seguimientoOk ? 'OK' : 'FALLA') + ' · cuadre ' + (cuadreOk ? 'OK' : 'FALLA') + ' · casos borde ' + (bordesOk ? 'OK' : 'FALLA');
     mkdirSync(join(RAIZ, 'resultados'), { recursive: true });
     // Solo una corrida completa reemplaza el resultado que cita el README; una con fallas queda aparte (no se sube).
     writeFileSync(join(RAIZ, 'resultados', todo ? 'e2e_ultimo.json' : 'e2e_fallido.json'), JSON.stringify(resultado, null, 2) + '\n', 'utf8');
@@ -483,7 +545,10 @@ async function main() {
     console.log(resultado.linea);
     process.exitCode = todo ? 0 : 1;
   } finally {
-    await demo.apagar({ borrarCarpeta: exito });
+    if (!apagado) await demo.apagar({ borrarCarpeta: exito });
+    else if (exito && existsSync(join(demo.carpetaN8n, '.creado-por-embudo'))) {
+      try { rmSync(demo.carpetaN8n, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); } catch { /* la borra la siguiente corrida */ }
+    }
   }
 }
 
