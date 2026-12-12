@@ -1,7 +1,7 @@
 // Las cifras del README tienen que salir de resultados/. Si alguien cambia un número a mano, esto falla.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const leer = (r) => readFileSync(new URL('../' + r, import.meta.url), 'utf8');
 const readme = leer('README.md');
@@ -59,4 +59,13 @@ test('cifras de idempotencia, fallos, seguimiento y cuadre', () => {
   assert.ok(e2e.duracion_segundos < 300, 'La última prueba completa tardó ' + e2e.duracion_segundos + ' s y el README dice menos de 5 minutos');
   const b = p.casos_borde;
   contiene(b.bien + ' de ' + b.casos + ' casos borde');
+});
+
+test('el README dice cuántas pruebas unitarias hay', () => {
+  const carpeta = new URL('./', import.meta.url);
+  const total = readdirSync(carpeta)
+    .filter((n) => n.endsWith('.test.mjs'))
+    .reduce((s, n) => s + (readFileSync(new URL(n, carpeta), 'utf8').match(/^test\(/gm) || []).length, 0);
+  contiene('npm test          # ' + total + ' pruebas');
+  contiene('`npm test` corre ' + total + ' pruebas');
 });

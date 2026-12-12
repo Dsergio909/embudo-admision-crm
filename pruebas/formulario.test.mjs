@@ -20,3 +20,55 @@ test('?webhook= no puede mandar los datos a otro servidor', () => {
   assert.equal(webhookPermitido('http://localhost:5680/webhook/solicitud', defecto, pagina), 'http://localhost:5680/webhook/solicitud');
   assert.equal(webhookPermitido('/webhook/solicitud', defecto, 'https://admisiones.ejemplo.test/formulario/'), 'https://admisiones.ejemplo.test/webhook/solicitud');
 });
+
+// Corre formulario.js entero con una página de mentira, llena la ficha, la envía y devuelve a qué URL fue el fetch.
+// Así se prueba lo que de verdad hace el formulario, no solo la función.
+function urlDelEnvio(direccionPagina) {
+  const defecto = 'http://127.0.0.1:5680/webhook/solicitud';
+  const llenos = {
+    nombres: 'Ana', apellidos: 'Prueba', correo: 'ana@ejemplo.test', celular: '3001234567', ciudad: 'Cali',
+    cohorte: 'cohorte-x', situacion: 'empleado', experiencia: 'ninguna', financia: 'no',
+  };
+  const elementos = {};
+  function elemento(extra = {}) {
+    const oyentes = {};
+    return {
+      value: '', type: 'text', checked: false, id: '', textContent: '', innerHTML: '', disabled: false,
+      classList: { add() {}, remove() {}, toggle() {} },
+      setAttribute() {}, removeAttribute() {}, focus() {}, appendChild() {},
+      getAttribute: (n) => (n === 'data-webhook' ? defecto : null),
+      addEventListener: (tipo, fn) => { oyentes[tipo] = fn; },
+      oyentes, parentNode: { classList: { add() {}, remove() {} } },
+      ...extra,
+    };
+  }
+  for (const [nombre, valor] of Object.entries(llenos)) elementos[nombre] = elemento({ value: valor });
+  elementos.autoriza_datos = elemento({ type: 'checkbox', checked: true });
+  const form = elemento({ elements: elementos });
+  const porId = { ficha: form };
+  const documento = {
+    getElementById: (id) => (porId[id] ??= elemento({ id })),
+    createElement: () => elemento(),
+  };
+  const enviados = [];
+  const contexto = {
+    URL, URLSearchParams, document: documento,
+    window: { location: { search: new URL(direccionPagina).search, href: direccionPagina } },
+    fetch: (url) => { enviados.push(url); return new Promise(() => {}); },
+  };
+  runInNewContext(codigo, contexto);
+  form.oyentes.submit({ preventDefault() {} });
+  assert.equal(enviados.length, 1, 'el formulario no hizo el envío');
+  return { url: enviados[0], defecto };
+}
+
+test('el formulario real ignora un ?webhook= de otro servidor al enviar', () => {
+  const pagina = 'http://127.0.0.1:5711/formulario/';
+  for (const malo of ['https://otro-servidor.ejemplo.test/robar', 'http://127.0.0.1.otro.ejemplo.test/x', '//otro.ejemplo.test/x']) {
+    const { url, defecto } = urlDelEnvio(pagina + '?webhook=' + encodeURIComponent(malo));
+    assert.equal(url, defecto, 'mandó los datos a ' + url);
+  }
+  assert.equal(urlDelEnvio(pagina).url, 'http://127.0.0.1:5680/webhook/solicitud');
+  const local = 'http://127.0.0.1:5799/webhook/solicitud';
+  assert.equal(urlDelEnvio(pagina + '?webhook=' + encodeURIComponent(local)).url, local);
+});
