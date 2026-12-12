@@ -14,6 +14,7 @@ const largo = (name) => ({ name, type: 'multilineText' });
 const numero = (name, precision = 0) => ({ name, type: 'number', options: { precision } });
 const fecha = (name) => ({ name, type: 'date', options: { dateFormat: { name: 'iso' } } });
 const fechaHora = (name) => ({ name, type: 'dateTime', options: { timeZone: 'America/Bogota', dateFormat: { name: 'iso' }, timeFormat: { name: '24hour' } } });
+const casilla = (name) => ({ name, type: 'checkbox', options: { color: 'greenBright', icon: 'check' } });
 const opciones = (name, lista) => ({ name, type: 'singleSelect', options: { choices: lista.map((n) => ({ name: n })) } });
 
 // El primer campo de cada tabla es su campo principal.
@@ -22,7 +23,7 @@ const TABLAS = [
   {
     name: 'Aspirantes',
     description: 'Una fila por solicitud (correo + cohorte) que entró a HubSpot, como el negocio.',
-    fields: [texto('Solicitud'), texto('Correo'), texto('Nombre'), { name: 'Celular', type: 'phoneNumber' }, texto('Ciudad'), opciones('Calificacion', ['A', 'B', 'C']), numero('Puntos'), texto('HubSpot_contacto'), texto('HubSpot_negocio'), fecha('Recibida')],
+    fields: [texto('Solicitud'), texto('Correo'), texto('Nombre'), { name: 'Celular', type: 'phoneNumber' }, texto('Ciudad'), opciones('Calificacion', ['A', 'B', 'C']), numero('Puntos'), texto('HubSpot_contacto'), texto('HubSpot_negocio'), fecha('Recibida'), casilla('Confirmacion_enviada')],
     enlaces: [{ name: 'Cohorte', tabla: 'Cohortes' }],
   },
   {
@@ -38,7 +39,7 @@ const TABLAS = [
   {
     name: 'Resumenes',
     description: 'Un registro por día con resumen enviado al equipo (evita mandarlo dos veces).',
-    fields: [texto('Fecha'), numero('Quietos'), numero('Recordatorios'), { name: 'Enviado', type: 'checkbox', options: { color: 'greenBright', icon: 'check' } }],
+    fields: [texto('Fecha'), numero('Quietos'), numero('Recordatorios'), casilla('Enviado')],
   },
 ];
 
@@ -58,6 +59,18 @@ for (const t of TABLAS) {
   if (r.estado !== 200) throw new Error('No pude crear la tabla ' + t.name + ': ' + r.estado + ' ' + JSON.stringify(r.datos));
   console.log('  creada la tabla ' + t.name);
   await pausa(250);
+}
+tablas = await esquema();
+// En una base que ya tenía la tabla (de una versión anterior), se agregan los campos que falten.
+for (const t of TABLAS) {
+  const tabla = tablas.find((x) => x.name === t.name);
+  for (const campo of t.fields) {
+    if (tabla.fields.some((f) => f.name === campo.name)) continue;
+    const r = await llamar('airtable', 'POST', '/v0/meta/bases/' + base + '/tables/' + tabla.id + '/fields', campo);
+    if (r.estado !== 200) throw new Error('No pude crear el campo ' + t.name + '.' + campo.name + ': ' + r.estado + ' ' + JSON.stringify(r.datos));
+    console.log('  creado el campo ' + t.name + '.' + campo.name);
+    await pausa(250);
+  }
 }
 tablas = await esquema();
 for (const t of TABLAS) {

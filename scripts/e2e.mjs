@@ -9,6 +9,7 @@
 // Uso: npm run e2e
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { leerCsv, fechaEspanolAIso } from './lib/csv.mjs';
 import { VERSION_N8N } from './lib/n8n.mjs';
 import { levantarDemo, sim, webhook, RAIZ, BANDEJA, ENTORNO_DEMO } from './lib/demo.mjs';
@@ -134,6 +135,24 @@ function recordatoriosEsperados(estado, hoy, registroPrevio) {
   return salen;
 }
 
+// Lee la base de datos de n8n (SQLite) sin tocarla: cuántas ejecuciones del flujo 01 quedaron guardadas
+// y cuántas guardan alguno de estos correos.
+function historialN8n(carpeta, correos) {
+  try {
+    const db = new DatabaseSync(join(carpeta, '.n8n', 'database.sqlite'), { readOnly: true });
+    try {
+      const ejecuciones = db.prepare('SELECT count(*) AS n FROM execution_entity WHERE "workflowId" = ?').get('EmbudoEntrada001').n;
+      let filas = 0;
+      for (const c of correos) filas += db.prepare('SELECT count(*) AS n FROM execution_data WHERE data LIKE ?').get('%' + c + '%').n;
+      return { ejecuciones_entrada_guardadas: Number(ejecuciones), filas_con_esos_correos: filas };
+    } finally {
+      db.close();
+    }
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
 async function main() {
   const resultado = { version_n8n: VERSION_N8N, fecha: new Date().toISOString(), pasos: {} };
   const demo = await levantarDemo({ nombre: 'e2e', retrasoBusquedaMs: RETRASO_BUSQUEDA_MS, log });
@@ -171,9 +190,23 @@ async function main() {
     correos = leerBandeja(bandeja);
     const totales2 = contar(estado, correos);
     const respuestasCoherentes = filas.every((f, i) => (f.esperado.startsWith('revision') ? segundas[i].estado === 'en_revision' : segundas[i].estado === 'recibida' && segundas[i].duplicado === true));
-    const idempotenciaOk = JSON.stringify(totales2) === JSON.stringify(totales1) && respuestasCoherentes;
-    resultado.pasos.idempotencia = { ok: idempotenciaOk, antes: totales1, despues: totales2, respuestas_coherentes: respuestasCoherentes };
+    // Sin autorización no se guarda nada que identifique a la persona (la clave es al azar): cada reenvío deja
+    // otra fila en la cola, sin datos. Todo lo demás tiene que quedar igual.
+    const sinAutorizacion = filas.filter((f) => f.esperado === 'revision:sin_autorizacion').length;
+    const esperado2 = { ...totales1, revision: totales1.revision + sinAutorizacion };
+    const filasSinDatos = estado.airtable.tablas.find((t) => t.name === 'Revision_manual').registros.filter((r) => String(r.fields.Clave || '').startsWith('sin-autorizacion-'));
+    const colaSinDatos = filasSinDatos.length === 2 * sinAutorizacion && filasSinDatos.every((r) => !r.fields.Correo && !/@/.test(r.fields.Datos || ''));
+    const idempotenciaOk = JSON.stringify(totales2) === JSON.stringify(esperado2) && respuestasCoherentes && colaSinDatos;
+    resultado.pasos.idempotencia = { ok: idempotenciaOk, antes: totales1, despues: totales2, esperado: esperado2, filas_nuevas_sin_autorizacion: sinAutorizacion, cola_sin_datos: colaSinDatos, respuestas_coherentes: respuestasCoherentes };
     log('Idempotencia: ' + (idempotenciaOk ? 'OK' : 'FALLA') + ' · después del segundo envío ' + JSON.stringify(totales2));
+
+    // ---------- 2b) privacidad: n8n no guarda en su historial lo que mandó quien no autorizó ----------
+    const correosSinAutorizacion = filas.filter((f) => f.esperado === 'revision:sin_autorizacion').map((f) => correoNormal(f.correo)).filter(Boolean);
+    await esperar(1000);
+    const historial = historialN8n(demo.carpetaN8n, correosSinAutorizacion);
+    const privacidadOk = !historial.error && historial.ejecuciones_entrada_guardadas === 0 && historial.filas_con_esos_correos === 0 && correosSinAutorizacion.length > 0;
+    resultado.pasos.privacidad = { ok: privacidadOk, correos_buscados: correosSinAutorizacion.length, ...historial };
+    log('Privacidad: ' + (privacidadOk ? 'OK' : 'FALLA') + ' · historial de n8n ' + JSON.stringify(historial));
 
     // ---------- 3) envío simultáneo ----------
     const extra = leerCsv(readFileSync(join(RAIZ, 'datos/solicitudes_fallos.csv'), 'utf8'));
@@ -360,15 +393,89 @@ async function main() {
       ok: rD.estado === 'recibida' && rD.duplicado === true && ciudadHubspot === 'Puerto Carreño' && ciudadAirtable === 'Puerto Carreño',
       respuesta: rD.estado, ciudad_hubspot: ciudadHubspot, ciudad_airtable: ciudadAirtable,
     };
+    // e) Airtable falla tras crear el negocio y, antes de que la persona reenvíe, otra toma el último cupo.
+    //    Al reenviar, ya tiene negocio en HubSpot: se repara su fila en vez de mandarla a revisión por «sin cupo».
+    await dejarLibres(codigoC, 1);
+    const p4 = persona(4, codigoC);
+    const p5 = persona(5, codigoC);
+    await sim('POST', '/__sim/fallos', { reglas: [{ servicio: 'airtable', metodo: 'PATCH', ruta: '/Aspirantes', tipo: '500', veces: 3 }] });
+    const rE1 = await webhook('solicitud', p4);
+    await sim('DELETE', '/__sim/fallos');
+    const rE2 = await webhook('solicitud', p5);
+    const rE3 = await webhook('solicitud', p4);
+    estado = await sim('GET', '/__sim/estado');
+    const negociosE = estado.hubspot.negocios.filter((n) => String(n.properties.clave_solicitud || '').startsWith(p4.correo + '|')).length;
+    const filasE = tabla(estado, 'Aspirantes').filter((r) => r.fields.Correo === p4.correo).length;
+    bordes.reparar_sin_cupo = {
+      ok: rE1.estado === 'en_revision' && rE2.estado === 'recibida' && rE3.estado === 'recibida' && negociosE === 1 && filasE === 1 && confirmacionesDe(p4.correo) === 1,
+      primera: rE1.estado, otra_persona: rE2.estado, al_reenviar: rE3.estado, motivos_al_reenviar: rE3.motivos || [], negocios: negociosE, filas_airtable: filasE, confirmaciones: confirmacionesDe(p4.correo),
+      inscritos: inscritosEn(estado, codigoC).length, cupos: Number(cohorteDe(estado, codigoC).fields.Cupos),
+    };
+
+    // f) El correo de confirmación falla: queda pendiente y, al reenviar, sí sale (una sola vez).
+    await dejarLibres(codigoA, 2);
+    const p6 = persona(6, codigoA);
+    demo.receptor.rechazar([p6.correo]);
+    const rF1 = await webhook('solicitud', p6);
+    demo.receptor.rechazar([]);
+    const rF2 = await webhook('solicitud', p6);
+    const rF3 = await webhook('solicitud', p6);
+    estado = await sim('GET', '/__sim/estado');
+    const filaF = tabla(estado, 'Aspirantes').filter((r) => r.fields.Correo === p6.correo);
+    bordes.confirmacion_falla = {
+      ok: rF1.estado === 'en_revision' && (rF1.motivos || []).includes('error_tecnico') && rF2.estado === 'recibida' && rF2.duplicado === false && rF3.estado === 'recibida' && rF3.duplicado === true && filaF.length === 1 && confirmacionesDe(p6.correo) === 1,
+      primera: rF1.estado, al_reenviar: rF2.estado + (rF2.duplicado ? ' (duplicado)' : ''), tercera: rF3.estado + (rF3.duplicado ? ' (duplicado)' : ''), filas_airtable: filaF.length, confirmaciones: confirmacionesDe(p6.correo),
+    };
+
+    // g) El correo falla en el seguimiento: el recordatorio no se cuenta y el resumen no se da por enviado.
+    //    Al correr otra vez el mismo día salen los dos, y los demás negocios no reciben otro.
+    const hoyG = '2027-02-15';
+    const negocioG = estado.hubspot.negocios.find((n) => String(n.properties.clave_solicitud || '').startsWith(p3.correo + '|'));
+    const asuntosG = (desde) => leerBandeja(bandeja).slice(desde);
+    await sim('POST', '/__sim/reloj', { ahora: hoyG + 'T13:00:00.000Z' });
+    let antesG = leerBandeja(bandeja).length;
+    demo.receptor.rechazar([p3.correo, ENTORNO_DEMO.CORREO_EQUIPO]);
+    await webhook('seguimiento', { hoy: hoyG });
+    demo.receptor.rechazar([]);
+    const correos1 = asuntosG(antesG);
+    estado = await sim('GET', '/__sim/estado');
+    const tras1 = estado.hubspot.negocios.find((n) => n.id === negocioG.id).properties;
+    antesG = leerBandeja(bandeja).length;
+    const rG2 = await webhook('seguimiento', { hoy: hoyG });
+    const correos2 = asuntosG(antesG);
+    estado = await sim('GET', '/__sim/estado');
+    const tras2 = estado.hubspot.negocios.find((n) => n.id === negocioG.id).properties;
+    const recordatoriosG2 = correos2.filter(esRecordatorio);
+    bordes.correo_falla_en_seguimiento = {
+      ok: Number(tras1.recordatorios_enviados || 0) === 0 && !correos1.some(esResumen) && Number(tras2.recordatorios_enviados || 0) === 1 && tras2.ultimo_recordatorio === hoyG
+        && recordatoriosG2.length === 1 && recordatoriosG2[0].asunto.includes('solicitud ' + negocioG.id + ' ') && correos2.filter(esResumen).length === 1,
+      contador_tras_fallo: tras1.recordatorios_enviados, ultimo_tras_fallo: tras1.ultimo_recordatorio || null, resumen_en_la_corrida_con_fallo: correos1.filter(esResumen).length,
+      recordatorios_segunda_corrida: recordatoriosG2.length, resumen_segunda_corrida: correos2.filter(esResumen).length, contador_final: tras2.recordatorios_enviados, respuesta: rG2,
+    };
+
     const bordesOk = Object.values(bordes).every((b) => b.ok);
     resultado.pasos.casos_borde = { ok: bordesOk, casos: Object.keys(bordes).length, bien: Object.values(bordes).filter((b) => b.ok).length, ...bordes };
     log('Casos borde: ' + (bordesOk ? 'OK' : 'FALLA ' + JSON.stringify(bordes)));
 
-    const todo = filasOk === filas.length && totalesOk && idempotenciaOk && simultaneoOk && fallosOk && seguimientoOk && cuadreOk && bordesOk;
+    // Límite conocido (no cuenta para el resultado): Airtable bloqueado por un 429 sostenido. La cola de revisión está
+    // en la misma base, así que la solicitud no queda en ningún lado y la persona ve el error. Se mide para contarlo bien.
+    const p7 = persona(7, codigoA);
+    await sim('POST', '/__sim/fallos', { reglas: [{ servicio: 'airtable', tipo: '429', veces: 50 }] });
+    const rH = await webhook('solicitud', p7);
+    await sim('DELETE', '/__sim/fallos');
+    estado = await sim('GET', '/__sim/estado');
+    resultado.limite_airtable_429 = {
+      respuesta: rH.estado, codigo_http: rH.http,
+      en_revision_manual: tabla(estado, 'Revision_manual').filter((r) => r.fields.Correo === p7.correo).length,
+      negocios: estado.hubspot.negocios.filter((n) => String(n.properties.clave_solicitud || '').startsWith(p7.correo + '|')).length,
+    };
+    log('Límite conocido, Airtable con 429 sostenido: ' + JSON.stringify(resultado.limite_airtable_429));
+
+    const todo = filasOk === filas.length && totalesOk && idempotenciaOk && privacidadOk && simultaneoOk && fallosOk && seguimientoOk && cuadreOk && bordesOk;
     resultado.ok = todo;
     exito = todo;
     resultado.duracion_segundos = Math.round((Date.now() - inicio) / 1000);
-    resultado.linea = 'E2E: ' + filasOk + '/' + filas.length + ' filas como se esperaba · idempotencia ' + (idempotenciaOk ? 'OK' : 'FALLA') + ' · simultáneo ' + (simultaneoOk ? 'OK' : 'FALLA') + ' · fallos ' + (fallosOk ? 'OK' : 'FALLA') + ' · seguimiento ' + (seguimientoOk ? 'OK' : 'FALLA') + ' · cuadre ' + (cuadreOk ? 'OK' : 'FALLA') + ' · casos borde ' + (bordesOk ? 'OK' : 'FALLA');
+    resultado.linea = 'E2E: ' + filasOk + '/' + filas.length + ' filas como se esperaba · idempotencia ' + (idempotenciaOk ? 'OK' : 'FALLA') + ' · privacidad ' + (privacidadOk ? 'OK' : 'FALLA') + ' · simultáneo ' + (simultaneoOk ? 'OK' : 'FALLA') + ' · fallos ' + (fallosOk ? 'OK' : 'FALLA') + ' · seguimiento ' + (seguimientoOk ? 'OK' : 'FALLA') + ' · cuadre ' + (cuadreOk ? 'OK' : 'FALLA') + ' · casos borde ' + (bordesOk ? 'OK' : 'FALLA');
     mkdirSync(join(RAIZ, 'resultados'), { recursive: true });
     // Solo una corrida completa reemplaza el resultado que cita el README; una con fallas queda aparte (no se sube).
     writeFileSync(join(RAIZ, 'resultados', todo ? 'e2e_ultimo.json' : 'e2e_fallido.json'), JSON.stringify(resultado, null, 2) + '\n', 'utf8');

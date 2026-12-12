@@ -77,6 +77,8 @@ export function crearReceptor({ carpeta }) {
   const destino = resolve(carpeta);
   mkdirSync(destino, { recursive: true });
   let contador = 0;
+  // Para las pruebas: direcciones que el receptor rechaza (550), como un servidor de correo caído para ellas.
+  const rechazadas = new Set();
 
   const servidor = createServer((socket) => {
     socket.setEncoding('utf8');
@@ -111,7 +113,11 @@ export function crearReceptor({ carpeta }) {
         if (orden === 'EHLO') { socket.write('250-receptor-demo\r\n250-SIZE 10485760\r\n250-8BITMIME\r\n250 SMTPUTF8\r\n'); }
         else if (orden === 'HELO') decir('250 receptor-demo');
         else if (orden === 'MAIL') { de = (linea.match(/<([^>]*)>/) || [])[1] || null; decir('250 OK'); }
-        else if (orden === 'RCPT') { para.push((linea.match(/<([^>]*)>/) || [])[1]); decir('250 OK'); }
+        else if (orden === 'RCPT') {
+          const direccion = (linea.match(/<([^>]*)>/) || [])[1];
+          if (rechazadas.has(String(direccion || '').toLowerCase())) decir('550 Buzón no disponible (fallo de prueba)');
+          else { para.push(direccion); decir('250 OK'); }
+        }
         else if (orden === 'DATA') { modoDatos = true; decir('354 Termine con <CRLF>.<CRLF>'); }
         else if (orden === 'RSET') { de = null; para = []; datos = ''; decir('250 OK'); }
         else if (orden === 'NOOP') decir('250 OK');
@@ -143,6 +149,10 @@ export function crearReceptor({ carpeta }) {
   return {
     servidor,
     carpeta: destino,
+    rechazar(direcciones) {
+      rechazadas.clear();
+      for (const d of direcciones || []) rechazadas.add(String(d).toLowerCase());
+    },
     escuchar(puerto, host = '127.0.0.1') {
       return new Promise((ok, mal) => {
         servidor.once('error', mal);

@@ -27,6 +27,9 @@ export function entornoN8n({ carpeta, puerto = 5680, broker = 5700, extra = {} }
     // Una ejecución de producción a la vez: dos solicitudes que piden el último cupo no pueden
     // leerlo libre las dos. Airtable no tiene transacciones; así se reserva sin carreras.
     N8N_CONCURRENCY_PRODUCTION_LIMIT: '1',
+    // El flujo 01 no guarda sus ejecuciones (datos personales). Con la poda encendida, n8n solo las marca
+    // como borradas y las borra de verdad minutos después; sin poda, las borra en el acto al terminar.
+    EXECUTIONS_DATA_PRUNE: 'false',
     GENERIC_TIMEZONE: 'America/Bogota',
     TZ: 'America/Bogota',
     NODE_OPTIONS: '--max-old-space-size=2048',

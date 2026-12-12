@@ -43,7 +43,13 @@ function uuid(semilla) {
   return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-a' + h.slice(17, 20) + '-' + h.slice(20, 32);
 }
 
-function crearFlujo(id, nombre) {
+// Por defecto n8n guarda cada ejecución con sus datos (para diagnosticar).
+const GUARDAR_TODO = { saveDataErrorExecution: 'all', saveDataSuccessExecution: 'all', saveManualExecutions: true };
+// El flujo 01 recibe datos personales, también de quien NO autorizó: n8n no guarda sus ejecuciones.
+// Las borra al terminar (con EXECUTIONS_DATA_PRUNE=false, en el acto; ver scripts/lib/n8n.mjs).
+const NO_GUARDAR = { saveDataErrorExecution: 'none', saveDataSuccessExecution: 'none', saveManualExecutions: false, saveExecutionProgress: false };
+
+function crearFlujo(id, nombre, guardar = GUARDAR_TODO) {
   const nodos = [];
   const conexiones = {};
   const f = {
@@ -63,7 +69,7 @@ function crearFlujo(id, nombre) {
         nodes: nodos,
         connections: conexiones,
         active: false,
-        settings: { executionOrder: 'v1', timezone: 'America/Bogota', saveDataErrorExecution: 'all', saveDataSuccessExecution: 'all', saveManualExecutions: true },
+        settings: { executionOrder: 'v1', timezone: 'America/Bogota', ...guardar },
         pinData: {},
         meta: { nota: 'Generado por scripts/construir_flujos.mjs. Datos de ejemplo ficticios.' },
         tags: [],
@@ -151,7 +157,7 @@ const PROPS_FECHAS_TODAS = CONFIG.etapas.flatMap((e) => ['hs_v2_date_entered_' +
 
 // ===================== 01_entrada =====================
 function flujoEntrada() {
-  const f = crearFlujo('EmbudoEntrada001', '01 Entrada de solicitudes');
+  const f = crearFlujo('EmbudoEntrada001', '01 Entrada de solicitudes', NO_GUARDAR);
   const Y = 300;
   f.nodo('Solicitud del formulario', 'n8n-nodes-base.webhook', 2, [0, Y], { httpMethod: 'POST', path: 'solicitud', responseMode: 'responseNode', options: {} }, { webhookId: uuid('webhook-solicitud') });
 
@@ -165,7 +171,8 @@ return [{ json: { ...resultado, recibida: new Date().toISOString() } }];
 
   // Camino de revisión manual (datos inválidos o cohorte sin cupo)
   code(f, 'Preparar revisión', [1100, Y + 420], ['reglas'], `
-const v = $input.first().json;
+// Llega de la validación (datos inválidos o sin autorización) o de la revisión del cupo.
+const v = $('Revisar cupo').isExecuted ? $('Revisar cupo').first().json : $('Validar y normalizar').first().json;
 const motivos = v.motivos || [];
 const sinAutorizacion = motivos.includes('sin_autorizacion');
 const fila = {
@@ -226,8 +233,9 @@ return [{ json: { respuesta: { estado: 'error', codigo: 500, mensajes: ['No pudi
 const v = $('Validar y normalizar').first().json;
 const cohorte = ($('Airtable: buscar cohorte').first().json.records || [])[0];
 const aspirante = ($input.first().json.records || [])[0];
+const lectura_negocio = { idProperty: 'clave_solicitud', inputs: [{ id: v.clave_solicitud }], properties: ['dealname', 'dealstage', 'clave_solicitud'] };
 if (!cohorte) {
-  return [{ json: { ...v, hay_cupo: false, motivos: ['cohorte_desconocida'], clave_revision: 'cohorte-' + huella(v.clave_solicitud) } }];
+  return [{ json: { ...v, hay_cupo: false, motivos: ['cohorte_desconocida'], clave_revision: 'cohorte-' + huella(v.clave_solicitud), lectura_negocio } }];
 }
 const inscritos = cohorte.fields.Aspirantes || [];
 const yaInscrito = Boolean(aspirante && inscritos.includes(aspirante.id));
@@ -249,6 +257,9 @@ return [{ json: {
   ...v,
   hay_cupo: hayCupo,
   aspirante_previo: Boolean(aspirante),
+  // La confirmación queda pendiente hasta que el correo sale de verdad (ver «Airtable: marcar confirmación»).
+  confirmacion_enviada: Boolean(aspirante && aspirante.fields.Confirmacion_enviada),
+  lectura_negocio,
   motivos: hayCupo ? [] : ['cohorte_sin_cupo'],
   clave_revision: hayCupo ? null : 'cupo-' + huella(v.clave_solicitud),
   cohorte_id: cohorte.id,
@@ -259,8 +270,14 @@ return [{ json: {
 } }];
 `);
   si(f, '¿Hay cupo?', [1320, Y - 100], '={{ $json.hay_cupo }}');
+  // Sin cupo según Airtable, pero quizá ya tiene negocio: Airtable falló la vez anterior (después de crear el
+  // negocio) y otra persona tomó el cupo mientras tanto. El CRM manda: se repara su fila en vez de rechazarla.
+  http(f, 'HubSpot: ¿negocio de antes?', [1540, Y + 100], {
+    metodo: 'POST', servicio: 'hubspot', ruta: '/crm/objects/2026-09/deals/batch/read', cuerpo: "={{ JSON.stringify($('Revisar cupo').first().json.lectura_negocio) }}",
+  });
+  si(f, '¿Ya tenía negocio?', [1760, Y + 100], "={{ ($json.results || []).length > 0 && Boolean($('Revisar cupo').first().json.cohorte_id) }}");
   http(f, 'HubSpot: buscar contacto por correo', [1540, Y - 200], {
-    metodo: 'POST', servicio: 'hubspot', ruta: '/crm/objects/2026-09/contacts/search', cuerpo: '={{ JSON.stringify($json.busqueda_contacto) }}',
+    metodo: 'POST', servicio: 'hubspot', ruta: '/crm/objects/2026-09/contacts/search', cuerpo: "={{ JSON.stringify($('Revisar cupo').first().json.busqueda_contacto) }}",
   });
   si(f, '¿Ya existe el contacto?', [1760, Y - 200], '={{ ($json.results || []).length > 0 }}');
   http(f, 'HubSpot: actualizar contacto', [1980, Y - 320], {
@@ -338,25 +355,30 @@ const aspirante = {
   HubSpot_negocio: String(negocio.id),
   Recibida: ctx.recibida.slice(0, 10),
 };
-// Primera vez completa: el negocio es nuevo o, aunque ya existía, la solicitud todavía no estaba en Airtable
-// (por ejemplo, Airtable falló la vez anterior). Solo entonces se manda la confirmación.
-const primera_vez = creado || !ctx.aspirante_previo;
-return [{ json: { ...ctx, negocio_id: String(negocio.id), negocio_nuevo: creado, primera_vez, aspirante } }];
+// Falta la confirmación si el negocio es nuevo o si su fila de Airtable no la tiene marcada como enviada
+// (Airtable falló la vez anterior, o el correo falló). Se marca solo después de que el correo sale.
+const falta_confirmacion = creado || !ctx.confirmacion_enviada;
+return [{ json: { ...ctx, negocio_id: String(negocio.id), negocio_nuevo: creado, falta_confirmacion, aspirante } }];
 `, { onError: 'continueErrorOutput' });
   http(f, 'Airtable: reflejar aspirante', [3740, Y - 200], {
     metodo: 'PATCH', servicio: 'airtable', ruta: '/Aspirantes',
     cuerpo: '={{ JSON.stringify({ performUpsert: { fieldsToMergeOn: ["Solicitud"] }, typecast: true, records: [{ fields: $json.aspirante }] }) }}',
   });
-  si(f, '¿Primera vez completa?', [3960, Y - 200], "={{ $('Negocio listo').first().json.primera_vez }}");
+  si(f, '¿Falta la confirmación?', [3960, Y - 200], "={{ $('Negocio listo').first().json.falta_confirmacion }}");
   code(f, 'Armar correo de confirmación', [4180, Y - 300], ['plantillas'], `
 const ctx = $('Negocio listo').first().json;
 const c = correoConfirmacion({ nombres: ctx.datos.nombres, negocio_id: ctx.negocio_id, curso: ctx.curso, cohorte: ctx.datos.cohorte, inicio: ctx.inicio });
 return [{ json: { para: ctx.datos.correo, ...c } }];
 `);
   correo(f, 'Enviar confirmación', [4400, Y - 300]);
-  code(f, 'Respuesta: recibida', [4620, Y - 200], [], `
+  // Solo después de que el correo salió. Si esta marca falla, la persona ya tiene su correo: se responde igual.
+  http(f, 'Airtable: marcar confirmación', [4620, Y - 300], {
+    metodo: 'PATCH', servicio: 'airtable', ruta: '/Aspirantes',
+    cuerpo: "={{ JSON.stringify({ performUpsert: { fieldsToMergeOn: [\"Solicitud\"] }, records: [{ fields: { Solicitud: $('Negocio listo').first().json.clave_solicitud, Confirmacion_enviada: true } }] }) }}",
+  });
+  code(f, 'Respuesta: recibida', [4840, Y - 200], [], `
 const ctx = $('Negocio listo').first().json;
-const duplicado = !ctx.primera_vez;
+const duplicado = !ctx.falta_confirmacion;
 return [{ json: { respuesta: {
   estado: 'recibida',
   codigo: 200,
@@ -366,7 +388,7 @@ return [{ json: { respuesta: {
   mensajes: [duplicado ? 'Ya teníamos tu solicitud para esta cohorte. Actualizamos tus datos.' : 'Recibimos tu solicitud. Te enviamos un correo con el número.'],
 } } }];
 `);
-  f.nodo('Responder', 'n8n-nodes-base.respondToWebhook', 1.1, [4840, Y + 200], {
+  f.nodo('Responder', 'n8n-nodes-base.respondToWebhook', 1.1, [5060, Y + 200], {
     respondWith: 'json',
     responseBody: '={{ JSON.stringify($json.respuesta) }}',
     options: { responseCode: '={{ $json.respuesta.codigo }}' },
@@ -383,7 +405,11 @@ return [{ json: { respuesta: {
   f.unir('Airtable: buscar aspirante', 'Fallo técnico', 1);
   f.unir('Revisar cupo', '¿Hay cupo?');
   f.unir('¿Hay cupo?', 'HubSpot: buscar contacto por correo', 0);
-  f.unir('¿Hay cupo?', 'Preparar revisión', 1);
+  f.unir('¿Hay cupo?', 'HubSpot: ¿negocio de antes?', 1);
+  f.unir('HubSpot: ¿negocio de antes?', '¿Ya tenía negocio?', 0);
+  f.unir('HubSpot: ¿negocio de antes?', 'Fallo técnico', 1);
+  f.unir('¿Ya tenía negocio?', 'HubSpot: buscar contacto por correo', 0);
+  f.unir('¿Ya tenía negocio?', 'Preparar revisión', 1);
   f.unir('HubSpot: buscar contacto por correo', '¿Ya existe el contacto?', 0);
   f.unir('HubSpot: buscar contacto por correo', 'Fallo técnico', 1);
   f.unir('¿Ya existe el contacto?', 'HubSpot: actualizar contacto', 0);
@@ -406,13 +432,15 @@ return [{ json: { respuesta: {
   f.unir('HubSpot: releer negocio por clave', 'Fallo técnico', 1);
   f.unir('Negocio listo', 'Airtable: reflejar aspirante', 0);
   f.unir('Negocio listo', 'Fallo técnico', 1);
-  f.unir('Airtable: reflejar aspirante', '¿Primera vez completa?', 0);
+  f.unir('Airtable: reflejar aspirante', '¿Falta la confirmación?', 0);
   f.unir('Airtable: reflejar aspirante', 'Fallo técnico', 1);
-  f.unir('¿Primera vez completa?', 'Armar correo de confirmación', 0);
-  f.unir('¿Primera vez completa?', 'Respuesta: recibida', 1);
+  f.unir('¿Falta la confirmación?', 'Armar correo de confirmación', 0);
+  f.unir('¿Falta la confirmación?', 'Respuesta: recibida', 1);
   f.unir('Armar correo de confirmación', 'Enviar confirmación');
-  f.unir('Enviar confirmación', 'Respuesta: recibida', 0);
+  f.unir('Enviar confirmación', 'Airtable: marcar confirmación', 0);
   f.unir('Enviar confirmación', 'Fallo técnico', 1);
+  f.unir('Airtable: marcar confirmación', 'Respuesta: recibida', 0);
+  f.unir('Airtable: marcar confirmación', 'Respuesta: recibida', 1);
   f.unir('Respuesta: recibida', 'Responder');
   f.unir('Preparar revisión', 'Airtable: cola de revisión');
   f.unir('Fallo técnico', 'Airtable: cola de revisión');
@@ -449,8 +477,8 @@ return [{ json: { hoy, busqueda: {
   });
   code(f, 'Elegir recordatorios', [660, 300], ['seguimiento'], `
 const hoy = $('Fecha de corte').first().json.hoy;
-const negocios = $input.all().flatMap((i) => i.json.results || []);
-const salida = negocios.map((n) => ({ json: { ...evaluarNegocio(n, hoy, CONFIG), hoy } }));
+const negocios = negociosDePaginas($input.all().map((i) => i.json));
+const salida =negocios.map((n) => ({ json: { ...evaluarNegocio(n, hoy, CONFIG), hoy } }));
 return salida.length ? salida : [{ json: { vacio: true, hoy } }];
 `);
   si(f, '¿Toca recordar?', [880, 200], '={{ $json.recordar === true }}');
@@ -459,8 +487,9 @@ return salida.length ? salida : [{ json: { vacio: true, hoy } }];
     query: [['properties', [...PROPS_NEGOCIO, ...PROPS_FECHAS_ABIERTAS].join(',')]],
     sinErrorDeSalida: true,
   });
-  // Se relee cada negocio (la búsqueda puede venir atrasada) y se anota el recordatorio
-  // ANTES de enviarlo: si algo falla después, nunca se manda dos veces.
+  // Se relee cada negocio (la búsqueda puede venir atrasada). Antes de enviar se reserva el día
+  // (ultimo_recordatorio = hoy): otra corrida de hoy ya no lo toma. El contador sube solo cuando el
+  // correo salió; si el envío falla, se libera el día y la siguiente corrida lo vuelve a intentar.
   code(f, 'Confirmar y reservar', [1320, 200], ['seguimiento'], `
 const hoy = $('Fecha de corte').first().json.hoy;
 const salida = [];
@@ -472,12 +501,13 @@ for (const item of $input.all()) {
   const [nombre, cohorte] = String(negocio.properties.dealname || '').split(' · ');
   salida.push({ json: {
     id: negocio.id, numero: ev.numero, dias: ev.dias_quieto, etapa: ev.etapa, hoy, nombre, cohorte, correo,
-    cuerpo: { properties: { recordatorios_enviados: String(ev.numero), ultimo_recordatorio: hoy } },
+    anterior: negocio.properties.ultimo_recordatorio || '',
+    cuerpo: { properties: { ultimo_recordatorio: hoy } },
   } });
 }
 return salida;
 `);
-  http(f, 'HubSpot: anotar recordatorio', [1540, 200], {
+  http(f, 'HubSpot: reservar el día', [1540, 200], {
     metodo: 'PATCH', servicio: 'hubspot', ruta: '/crm/objects/2026-09/deals/{{ $json.id }}', cuerpo: '={{ JSON.stringify($json.cuerpo) }}', sinErrorDeSalida: true,
   });
   code(f, 'Armar recordatorio', [1760, 200], ['plantillas'], `
@@ -485,26 +515,38 @@ const reservados = $('Confirmar y reservar').all();
 return $input.all().map((item, i) => {
   const r = reservados[i].json;
   const c = correoRecordatorio({ nombres: r.nombre, negocio_id: r.id, cohorte: r.cohorte, etapa: r.etapa, dias: r.dias, numero: r.numero, maximo: CONFIG.maximo_recordatorios });
-  return { json: { para: r.correo, ...c } };
+  return { json: { para: r.correo, ...c, id: r.id, numero: r.numero, anterior: r.anterior } };
 });
 `);
   correo(f, 'Enviar recordatorio', [1980, 200]);
+  // Cada correo sigue unido a su negocio por n8n (pairedItem): $('Armar recordatorio').item es el suyo.
+  http(f, 'HubSpot: contar recordatorio', [2200, 100], {
+    metodo: 'PATCH', servicio: 'hubspot', ruta: "/crm/objects/2026-09/deals/{{ $('Armar recordatorio').item.json.id }}",
+    cuerpo: "={{ JSON.stringify({ properties: { recordatorios_enviados: String($('Armar recordatorio').item.json.numero) } }) }}", sinErrorDeSalida: true,
+  });
+  http(f, 'HubSpot: liberar el día', [2200, 300], {
+    metodo: 'PATCH', servicio: 'hubspot', ruta: "/crm/objects/2026-09/deals/{{ $('Armar recordatorio').item.json.id }}",
+    cuerpo: "={{ JSON.stringify({ properties: { ultimo_recordatorio: $('Armar recordatorio').item.json.anterior } }) }}", sinErrorDeSalida: true,
+  });
   code(f, 'Preparar resumen', [880, 540], ['seguimiento'], `
 const hoy = $('Fecha de corte').first().json.hoy;
 const evaluados = $('Elegir recordatorios').all().map((i) => i.json).filter((e) => e.id);
-const enviados = $('Enviar recordatorio').isExecuted ? $('Confirmar y reservar').all().map((i) => i.json.id) : [];
+// Solo los que salieron de verdad (y quedaron contados en HubSpot).
+const enviados = $('HubSpot: contar recordatorio').isExecuted ? $('HubSpot: contar recordatorio').all().map((i) => String(i.json.id)) : [];
 const ids = new Set(enviados);
 const quietos = evaluados
   .filter((e) => e.dias_quieto > CONFIG.dias_quieto_para_recordar)
   .map((e) => ({ id: e.id, etapa: e.etapa, dias_quieto: e.dias_quieto, enviado_hoy: ids.has(e.id), enviados_despues: e.enviados + (ids.has(e.id) ? 1 : 0) }));
 return [{ json: { hoy, evaluados: evaluados.length, quietos, enviados_hoy: ids.size } }];
 `, { alwaysOutputData: true });
+  // Una fila por día. Queda «pendiente» (sin Enviado) hasta que el correo sale: si falla, otra corrida
+  // de ese día lo manda. Que dos corridas no lo manden a la vez lo asegura n8n con una ejecución a la vez.
   http(f, 'Airtable: ¿ya hubo resumen hoy?', [1100, 540], {
     metodo: 'PATCH', servicio: 'airtable', ruta: '/Resumenes',
     cuerpo: '={{ JSON.stringify({ performUpsert: { fieldsToMergeOn: ["Fecha"] }, records: [{ fields: { Fecha: $json.hoy } }] }) }}',
     sinErrorDeSalida: true,
   });
-  si(f, '¿Primer resumen de hoy?', [1320, 540], '={{ ($json.createdRecords || []).length > 0 }}');
+  si(f, '¿Falta el resumen de hoy?', [1320, 540], '={{ !((($json.records || [])[0] || {}).fields || {}).Enviado }}');
   code(f, 'Armar resumen', [1540, 400], ['plantillas'], `
 const r = $('Preparar resumen').first().json;
 const c = correoResumenEquipo({ fecha: r.hoy, quietos: r.quietos, enviados_hoy: r.enviados_hoy, dias: CONFIG.dias_quieto_para_recordar, maximo: CONFIG.maximo_recordatorios });
@@ -522,8 +564,8 @@ return [{ json: {
   hoy: r.hoy,
   negocios_abiertos: r.evaluados,
   quietos: r.quietos.length,
-  recordatorios_enviados: $('Enviar recordatorio').isExecuted ? $('Enviar recordatorio').all().length : 0,
-  resumen_enviado: $('Enviar resumen al equipo').isExecuted,
+  recordatorios_enviados: $('HubSpot: contar recordatorio').isExecuted ? $('HubSpot: contar recordatorio').all().length : 0,
+  resumen_enviado: $('Airtable: anotar resumen').isExecuted,
 } }];
 `);
   f.unir('Todos los días 8:00', 'Fecha de corte');
@@ -534,15 +576,18 @@ return [{ json: {
   f.unir('Elegir recordatorios', 'Preparar resumen');
   f.unir('¿Toca recordar?', 'HubSpot: releer negocio', 0);
   f.unir('HubSpot: releer negocio', 'Confirmar y reservar');
-  f.unir('Confirmar y reservar', 'HubSpot: anotar recordatorio');
-  f.unir('HubSpot: anotar recordatorio', 'Armar recordatorio');
+  f.unir('Confirmar y reservar', 'HubSpot: reservar el día');
+  f.unir('HubSpot: reservar el día', 'Armar recordatorio');
   f.unir('Armar recordatorio', 'Enviar recordatorio');
+  f.unir('Enviar recordatorio', 'HubSpot: contar recordatorio', 0);
+  f.unir('Enviar recordatorio', 'HubSpot: liberar el día', 1);
   f.unir('Preparar resumen', 'Airtable: ¿ya hubo resumen hoy?');
-  f.unir('Airtable: ¿ya hubo resumen hoy?', '¿Primer resumen de hoy?');
-  f.unir('¿Primer resumen de hoy?', 'Armar resumen', 0);
-  f.unir('¿Primer resumen de hoy?', 'Resultado', 1);
+  f.unir('Airtable: ¿ya hubo resumen hoy?', '¿Falta el resumen de hoy?');
+  f.unir('¿Falta el resumen de hoy?', 'Armar resumen', 0);
+  f.unir('¿Falta el resumen de hoy?', 'Resultado', 1);
   f.unir('Armar resumen', 'Enviar resumen al equipo');
   f.unir('Enviar resumen al equipo', 'Airtable: anotar resumen', 0);
+  f.unir('Enviar resumen al equipo', 'Resultado', 1);
   f.unir('Airtable: anotar resumen', 'Resultado');
   return f.json();
 }
@@ -571,7 +616,7 @@ return [{ json: { hoy: pedida || hoyBogota(Date.now()), busqueda: {
   });
   code(f, 'Calcular indicadores', [660, 300], ['seguimiento', 'plantillas'], `
 const hoy = $('Fecha de corte').first().json.hoy;
-const negocios = $input.all().flatMap((i) => i.json.results || []);
+const negocios = negociosDePaginas($input.all().map((i) => i.json));
 const indicadores = calcularIndicadores(negocios, CONFIG.etapas, hoy);
 const filas = indicadores.etapas.map((e, i) => ({ fields: {
   Clave: hoy + ' · ' + e.clave,

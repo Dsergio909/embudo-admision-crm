@@ -39,6 +39,24 @@ test('los flujos se pueden importar: nodos con nombre único y conexiones a nodo
   }
 });
 
+test('el flujo 01 no guarda sus ejecuciones (llevan datos personales) y n8n las borra en el acto', async () => {
+  const f = JSON.parse(leer('workflows/01_entrada.json'));
+  assert.deepEqual(
+    { exito: f.settings.saveDataSuccessExecution, error: f.settings.saveDataErrorExecution, manual: f.settings.saveManualExecutions, progreso: f.settings.saveExecutionProgress },
+    { exito: 'none', error: 'none', manual: false, progreso: false },
+  );
+  const { entornoN8n } = await import('../scripts/lib/n8n.mjs');
+  assert.equal(entornoN8n({ carpeta: 'x' }).EXECUTIONS_DATA_PRUNE, 'false');
+  assert.match(leer('.env.ejemplo'), /^EXECUTIONS_DATA_PRUNE=false$/m);
+});
+
+test('las búsquedas paginadas pasan por negociosDePaginas (falla si n8n cortó antes de terminar)', () => {
+  for (const [archivo, nodo] of [['02_seguimiento', 'Elegir recordatorios'], ['03_reporte', 'Calcular indicadores']]) {
+    const f = JSON.parse(leer('workflows/' + archivo + '.json'));
+    assert.match(f.nodes.find((n) => n.name === nodo).parameters.jsCode, /const negocios = negociosDePaginas\(\$input\.all\(\)\.map\(\(i\) => i\.json\)\);/, archivo);
+  }
+});
+
 test('datos ficticios: 60 filas en formato español con su esperado', () => {
   const texto = readFileSync(new URL('../datos/solicitudes_ficticias.csv', import.meta.url), 'utf8');
   assert.ok(texto.startsWith('﻿'), 'falta el BOM para Excel');

@@ -101,6 +101,7 @@
       <bpmn:outgoing>Flujo_06</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="Compuerta_cupo" name="¿Hay cupo en la cohorte?" default="Flujo_07">
+      <bpmn:documentation>Si no hay cupo pero la solicitud ya tiene negocio en el CRM (Airtable falló la vez anterior y otra persona tomó el cupo), sigue como si hubiera: el CRM manda. La cohorte puede quedar con un inscrito de más, a la vista en Airtable.</bpmn:documentation>
       <bpmn:incoming>Flujo_06</bpmn:incoming>
       <bpmn:outgoing>Flujo_07</bpmn:outgoing>
       <bpmn:outgoing>Flujo_08</bpmn:outgoing>
@@ -111,7 +112,7 @@
       <bpmn:outgoing>Flujo_09</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:serviceTask id="Tarea_cola" name="Guardar en la cola de revisión">
-      <bpmn:documentation>Con el motivo escrito. Lo inválido no entra al CRM. Nunca se adivina un dato.</bpmn:documentation>
+      <bpmn:documentation>Con el motivo escrito. Lo inválido no entra al CRM. Nunca se adivina un dato. Sin autorización no se guarda ningún dato personal y la clave de la fila es al azar.</bpmn:documentation>
       <bpmn:incoming>Flujo_09</bpmn:incoming>
       <bpmn:outgoing>Flujo_10</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -164,8 +165,8 @@
       <bpmn:incoming>Flujo_21</bpmn:incoming>
       <bpmn:outgoing>Flujo_22</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:exclusiveGateway id="Compuerta_nuevo" name="¿Es la primera vez completa?" default="Flujo_23">
-      <bpmn:documentation>Sí si el negocio es nuevo o si la solicitud todavía no estaba en Airtable (por ejemplo, Airtable falló la vez anterior).</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Compuerta_nuevo" name="¿Falta mandarle la confirmación?" default="Flujo_23">
+      <bpmn:documentation>Sí si el negocio es nuevo o si su fila de Airtable no la tiene marcada como enviada (Airtable o el correo fallaron la vez anterior). Se marca solo después de que el correo sale.</bpmn:documentation>
       <bpmn:incoming>Flujo_22</bpmn:incoming>
       <bpmn:outgoing>Flujo_23</bpmn:outgoing>
       <bpmn:outgoing>Flujo_24</bpmn:outgoing>
@@ -206,7 +207,7 @@
       <bpmn:outgoing>Flujo_32</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:sendTask id="Tarea_recordatorio" name="Enviar un recordatorio" messageRef="Mensaje_recordatorio">
-      <bpmn:documentation>Nunca dos el mismo día: correr el seguimiento dos veces no repite nada.</bpmn:documentation>
+      <bpmn:documentation>Antes de enviar aparta el día en el CRM: correr el seguimiento dos veces no repite nada. Se cuenta solo cuando el correo salió; si falla, libera el día y lo intenta la siguiente corrida.</bpmn:documentation>
       <bpmn:incoming>Flujo_31</bpmn:incoming>
       <bpmn:outgoing>Flujo_33</bpmn:outgoing>
     </bpmn:sendTask>
@@ -251,6 +252,7 @@
       <bpmn:outgoing>Flujo_40</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:sendTask id="Tarea_enviar_resumen" name="Enviar el resumen al equipo" messageRef="Mensaje_resumen">
+      <bpmn:documentation>Uno por día. Queda pendiente hasta que el correo sale: si falla, lo manda otra corrida del mismo día.</bpmn:documentation>
       <bpmn:incoming>Flujo_40</bpmn:incoming>
       <bpmn:outgoing>Flujo_41</bpmn:outgoing>
     </bpmn:sendTask>
@@ -305,7 +307,7 @@
     <bpmn:sequenceFlow id="Flujo_22" sourceRef="Tarea_reflejar" targetRef="Compuerta_nuevo" />
     <bpmn:sequenceFlow id="Flujo_23" name="Sí" sourceRef="Compuerta_nuevo" targetRef="Tarea_confirmar" />
     <bpmn:sequenceFlow id="Flujo_24" name="No" sourceRef="Compuerta_nuevo" targetRef="Fin_repetida">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">el negocio ya existía y ya estaba en Airtable</bpmn:conditionExpression>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">la confirmación ya salió</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flujo_25" sourceRef="Tarea_confirmar" targetRef="Tarea_contactar" />
     <bpmn:sequenceFlow id="Flujo_26" sourceRef="Tarea_contactar" targetRef="Union_recordatorio" />
