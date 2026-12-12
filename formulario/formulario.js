@@ -1,5 +1,20 @@
 // Validación en el navegador (ayuda a la persona) y envío al webhook de n8n.
 // La validación que manda es la del flujo 01_entrada: si algo pasa aquí y allá no, allá gana.
+
+/* webhook-inicio */
+// ?webhook=... solo puede apuntar a este mismo sitio o a este computador (127.0.0.1, localhost).
+// Así un enlace armado no puede mandar los datos de la persona a otro servidor.
+function webhookPermitido(parametro, porDefecto, paginaActual) {
+  if (!parametro) return porDefecto;
+  var url;
+  try { url = new URL(parametro, paginaActual); } catch (e) { return porDefecto; }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return porDefecto;
+  var mismoSitio = url.origin === new URL(paginaActual).origin;
+  var local = ['127.0.0.1', 'localhost', '[::1]'].indexOf(url.hostname) >= 0;
+  return mismoSitio || local ? url.href : porDefecto;
+}
+/* webhook-fin */
+
 (function () {
   'use strict';
   var form = document.getElementById('ficha');
@@ -9,9 +24,9 @@
   var boton = document.getElementById('enviar');
   var estadoEnvio = document.getElementById('estado-envio');
 
-  // Se puede apuntar a otro webhook con ?webhook=... (por ejemplo, en la fase con cuentas reales).
+  // Para otro servidor (la fase con cuentas reales) se cambia data-webhook en index.html.
   var parametro = new URLSearchParams(window.location.search).get('webhook');
-  var webhook = parametro && /^https?:\/\//.test(parametro) ? parametro : form.getAttribute('data-webhook');
+  var webhook = webhookPermitido(parametro, form.getAttribute('data-webhook'), window.location.href);
 
   var MENSAJES = {
     nombres: 'Escribe tus nombres.',
