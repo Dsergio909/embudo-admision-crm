@@ -45,6 +45,8 @@ function evaluarNegocio(negocio, hoy, config) {
   const entrada = diaBogota(p[propiedadEntrada(p.dealstage)]) || diaBogota(p.createdate);
   if (!entrada) return { recordar: false, motivo: 'sin_fecha_de_entrada' };
   const enviados = Number(p.recordatorios_enviados || 0);
+  // Un contador que no es un número entero no se adivina: sin él no se sabe si ya llegó al máximo.
+  if (!Number.isInteger(enviados) || enviados < 0) return { recordar: false, motivo: 'contador_no_valido' };
   const ultimo = diaBogota(p.ultimo_recordatorio);
   const base = ultimo && ultimo > entrada ? ultimo : entrada;
   const diasQuieto = diasEntre(entrada, hoy);
@@ -76,6 +78,18 @@ function redondear(valor, decimales) {
   return Math.round(valor * f) / f;
 }
 
+// Junta los negocios de todas las páginas que trajo la búsqueda paginada de n8n.
+// n8n corta en silencio al llegar al máximo de peticiones: si la última página todavía
+// trae «paging.next», quedaron negocios sin leer y se avisa con un error en vez de seguir con menos.
+function negociosDePaginas(paginas) {
+  const lista = paginas || [];
+  const ultima = lista.length ? lista[lista.length - 1] : null;
+  if (ultima && ultima.paging && ultima.paging.next) {
+    throw new Error('Quedaron negocios sin leer: n8n llegó al máximo de ' + lista.length + ' páginas y HubSpot todavía tenía más. Sube maxRequests en scripts/construir_flujos.mjs.');
+  }
+  return lista.flatMap((p) => (p && p.results) || []);
+}
+
 // Indicadores del embudo a partir de los negocios de HubSpot.
 // - conteo: negocios que hoy están en la etapa.
 // - llegaron: negocios que entraron a la etapa o a una posterior del embudo.
@@ -89,7 +103,9 @@ function calcularIndicadores(negocios, etapas, fecha) {
     for (const n of negocios) {
       const entro = n.properties[propiedadEntrada(etapa.hubspot_id)];
       const salio = n.properties[propiedadSalida(etapa.hubspot_id)];
-      if (entro && salio) duraciones.push((Date.parse(salio) - Date.parse(entro)) / 86400000);
+      const dias = (Date.parse(salio) - Date.parse(entro)) / 86400000;
+      // Una fecha que no se puede leer no entra a la mediana (daría NaN y la dañaría).
+      if (entro && salio && Number.isFinite(dias)) duraciones.push(dias);
     }
     return {
       clave: etapa.clave,
@@ -121,7 +137,7 @@ function calcularIndicadores(negocios, etapas, fecha) {
 if (typeof module !== 'undefined') {
   module.exports = {
     diaBogota, diasEntre, hoyBogota, propiedadEntrada, propiedadSalida, etapaPorHubspotId,
-    evaluarNegocio, correoDeClave, mediana, redondear, calcularIndicadores,
+    evaluarNegocio, correoDeClave, mediana, redondear, negociosDePaginas, calcularIndicadores,
   };
 }
 /* exportar-fin */

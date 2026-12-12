@@ -60,6 +60,15 @@ test('sin autorización no devuelve ningún dato personal', () => {
   assert.ok(r.clave_revision.startsWith('sin-autorizacion-'));
 });
 
+test('sin autorización la clave de revisión es al azar: no sale de los datos ni se puede recalcular', () => {
+  const entrada = { ...base, autoriza_datos: 'no' };
+  const a = procesarSolicitud(entrada, COHORTES).clave_revision;
+  const b = procesarSolicitud(entrada, COHORTES).clave_revision;
+  assert.notEqual(a, b, 'la misma persona reenviando no debe dar la misma clave');
+  assert.notEqual(a, 'sin-autorizacion-' + huella(JSON.stringify(entrada)));
+  assert.match(a, /^sin-autorizacion-[0-9a-f]{16}$/);
+});
+
 test('cada campo obligatorio vacío da su motivo', () => {
   for (const campo of ['nombres', 'apellidos', 'correo', 'celular', 'ciudad', 'cohorte', 'situacion', 'experiencia', 'financia']) {
     const r = procesarSolicitud({ ...base, [campo]: '   ' }, COHORTES);

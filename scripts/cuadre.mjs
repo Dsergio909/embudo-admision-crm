@@ -27,13 +27,17 @@ export function recalcular(estadoSimulador, etapasConfig, pipelineId = 'default'
   for (const id of orden) {
     salida[id] = { conteo: 0, llegaron: null, conversion: null, duraciones: [] };
   }
+  // Negocios en una etapa que no está en config/etapas.json: no se cuentan en ninguna fila y salen como diferencia.
+  const fueraDeConfig = {};
   for (const n of negocios) {
     const p = n.properties;
-    salida[p.dealstage].conteo += 1;
+    if (salida[p.dealstage]) salida[p.dealstage].conteo += 1;
+    else fueraDeConfig[p.dealstage] = (fueraDeConfig[p.dealstage] || 0) + 1;
     for (const id of orden) {
       const entro = p['hs_v2_date_entered_' + id];
       const salio = p['hs_v2_date_exited_' + id];
-      if (entro && salio) salida[id].duraciones.push((new Date(salio) - new Date(entro)) / DIA_MS);
+      const dias = (new Date(salio) - new Date(entro)) / DIA_MS;
+      if (entro && salio && Number.isFinite(dias)) salida[id].duraciones.push(dias);
     }
   }
   // Llegó a una etapa del embudo quien tiene fecha de entrada en ella o en alguna posterior del embudo.
@@ -66,7 +70,7 @@ export function recalcular(estadoSimulador, etapasConfig, pipelineId = 'default'
       salieron: d.length,
     };
   });
-  return { total_negocios: negocios.length, etapas: filas };
+  return { total_negocios: negocios.length, etapas: filas, etapas_fuera_de_config: fueraDeConfig };
 }
 
 // Compara cifra por cifra. Devuelve la lista de diferencias (vacía si todo cuadra) y cuántas cifras revisó.
@@ -85,6 +89,9 @@ export function compararIndicadores(calculoN8n, recalculo, { campos = ['conteo',
       cifras += 1;
       if (!n || !igual(n[campo], r[campo])) diferencias.push({ etapa: r.clave, cifra: campo, n8n: n ? n[campo] : '(falta)', recalculo: r[campo] });
     }
+  }
+  for (const [etapa, cuantos] of Object.entries(recalculo.etapas_fuera_de_config || {})) {
+    diferencias.push({ etapa, cifra: 'negocios en una etapa que no está en config/etapas.json', n8n: '(no los cuenta)', recalculo: cuantos });
   }
   return { diferencias, cifras };
 }

@@ -113,6 +113,48 @@ test('contra Airtable, una etapa sin fila cuenta como diferencia (no como cero)'
   assert.equal(falta.diferencias.length, CAMPOS_AIRTABLE.length);
 });
 
+test('un contador de recordatorios que no es número no se salta el máximo', () => {
+  for (const malo of ['abc', '1.5', '-1']) {
+    const r = evaluarNegocio(negocio({ recordatorios_enviados: malo }), '2027-03-01', CONFIG);
+    assert.equal(r.recordar, false, malo);
+    assert.equal(r.motivo, 'contador_no_valido', malo);
+  }
+});
+
+test('una fecha que no se puede leer no daña la mediana (ni en n8n ni en el cuadre)', () => {
+  const d = (s) => '2027-01-' + s + 'T15:00:00.000Z';
+  const negocios = [
+    { id: '1', properties: { pipeline: 'default', dealstage: 'contactado', hs_v2_date_entered_solicitud_recibida: d('01'), hs_v2_date_exited_solicitud_recibida: d('03'), hs_v2_date_entered_contactado: d('03') } },
+    { id: '2', properties: { pipeline: 'default', dealstage: 'contactado', hs_v2_date_entered_solicitud_recibida: 'no es fecha', hs_v2_date_exited_solicitud_recibida: d('05'), hs_v2_date_entered_contactado: d('05') } },
+  ];
+  const n8n = calcularIndicadores(negocios, etapas.etapas, '2027-01-20');
+  assert.equal(n8n.etapas.find((e) => e.clave === 'solicitud_recibida').mediana_dias, 2);
+  const recalculo = recalcular({ hubspot: { negocios } }, etapas);
+  assert.equal(recalculo.etapas.find((e) => e.clave === 'solicitud_recibida').mediana_dias, 2);
+  assert.deepEqual(compararIndicadores(n8n, recalculo).diferencias, []);
+});
+
+test('el cuadre no se cae con un negocio en una etapa que no está en la configuración: lo cuenta como diferencia', () => {
+  const negocios = [
+    { id: '1', properties: { pipeline: 'default', dealstage: 'solicitud_recibida', hs_v2_date_entered_solicitud_recibida: '2027-01-01T00:00:00Z' } },
+    { id: '2', properties: { pipeline: 'default', dealstage: 'etapa_rara', hs_v2_date_entered_solicitud_recibida: '2027-01-01T00:00:00Z' } },
+  ];
+  const recalculo = recalcular({ hubspot: { negocios } }, etapas);
+  const { diferencias } = compararIndicadores(calcularIndicadores(negocios, etapas.etapas, '2027-01-20'), recalculo);
+  assert.equal(diferencias.length, 1);
+  assert.equal(diferencias[0].etapa, 'etapa_rara');
+  assert.equal(diferencias[0].recalculo, 1);
+});
+
+test('la búsqueda paginada falla a la vista si n8n cortó antes de la última página', () => {
+  const { negociosDePaginas } = seguimiento;
+  assert.equal(typeof negociosDePaginas, 'function');
+  const paginas = [{ results: [{ id: '1' }], paging: { next: { after: '1' } } }, { results: [{ id: '2' }] }];
+  assert.deepEqual(negociosDePaginas(paginas).map((n) => n.id), ['1', '2']);
+  assert.deepEqual(negociosDePaginas([{ total: 0, results: [] }]), []);
+  assert.throws(() => negociosDePaginas([{ results: [{ id: '1' }], paging: { next: { after: '1' } } }]), /Quedaron negocios sin leer/);
+});
+
 test('las fechas visibles salen en dd/mm/aaaa', () => {
   assert.equal(plantillas.formatoFecha('2027-01-25'), '25/01/2027');
   const c = plantillas.correoConfirmacion({ nombres: 'Ana', negocio_id: '1', curso: 'X', cohorte: 'INC-2027-01', inicio: '2027-02-08' });

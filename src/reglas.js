@@ -115,6 +115,15 @@ function huella(texto) {
   return pasada(2166136261) + pasada(374761393);
 }
 
+// Clave al azar, que no sale de los datos de la persona: sin autorización no se guarda ni un derivado
+// de ellos. El precio: si la misma persona reenvía sin autorizar, queda otra fila (sin datos) en la cola.
+function claveAlAzar() {
+  const bytes = new Uint8Array(8);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 // Recibe el cuerpo del formulario y la lista de códigos de cohorte vigentes.
 // Devuelve { valido, motivos, datos, calificacion, clave_solicitud }.
 // Si no hay autorización de datos, no devuelve datos personales: no se pueden guardar.
@@ -129,7 +138,7 @@ function procesarSolicitud(cuerpo, codigosCohorte) {
       datos: null,
       calificacion: null,
       clave_solicitud: null,
-      clave_revision: 'sin-autorizacion-' + huella(JSON.stringify(entrada)),
+      clave_revision: 'sin-autorizacion-' + claveAlAzar(),
     };
   }
 
@@ -194,7 +203,7 @@ if (typeof module !== 'undefined') {
   module.exports = {
     OPCIONES, PUNTOS, CORTES, OBLIGATORIOS,
     limpiarEspacios, nombrePropio, normalizarCorreo, correoValido, normalizarCelular,
-    aceptoAutorizacion, claveOpcion, calificar, huella, procesarSolicitud, textoMotivo,
+    aceptoAutorizacion, claveOpcion, calificar, huella, claveAlAzar, procesarSolicitud, textoMotivo,
   };
 }
 /* exportar-fin */
