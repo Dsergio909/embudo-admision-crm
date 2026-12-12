@@ -1,0 +1,61 @@
+﻿id;fecha;nombres;apellidos;correo;celular;ciudad;cohorte;situacion;experiencia;financia;autoriza_datos;caso;esperado;ficticio
+S001;01/12/2026 12:52;María José;Londoño Cifuentes;maria.londono.00@ejemplo.test;573000000000;Santa Marta;EXP-2027-01;otro;mas_3;no;sí;valida_cohorte_pequena;nuevo:B;sí
+S002;01/12/2026 16:47;Julián;Ospina Londoño;julian.ospina.01@ejemplo.test;+1 300 000 0001;pasto;ADU-2027-01;otro;ninguna;si;sí;celular_otro_pais;revision:celular_invalido;sí
+S003;02/12/2026 07:00;Santiago;Acuña Ordóñez;santiago.acuna.02@ejemplo.test;+57 300 000 0002;"   ";LOG-2027-01;estudiante;de_1_a_3;si;sí;falta_ciudad;revision:falta_ciudad;sí
+S004;02/12/2026 16:38;Valentina;Ibáñez Ospina;valentina.ibanez.03@ejemplo.test;+57 300 000 0003;Medellín;ADU-2027-01;empleado;menos_1;no;sí;valida;nuevo:B;sí
+S005;03/12/2026 14:50;Joaquín;Peña Galeano;joaquin.pena.04@ejemplo.test;+57 300 000 0004;Cali;INC-2027-01;empleado;mas_3;no;sí;valida;nuevo:A;sí
+S006;03/12/2026 10:57;"  natalia ";Castaño Peña;natalia.castano.05@ejemplo.test;601 000 0005;Ibagué;LOG-2027-01;empleado;de_1_a_3;si;sí;celular_fijo;revision:celular_invalido;sí
+S007;04/12/2026 20:45;"  lucía ";Yepes Rincón;lucia.yepes.06@ejemplo.test;(300) 000-0006;Bucaramanga;INC-2027-01;empleado;ninguna;si;sí;valida;nuevo:A;sí
+S008;04/12/2026 07:51;Nicolás;Cárdenas Rincón;nicolas.cardenas.07@ejemplo.test;+57 300 000 0007;cúcuta;INC-2027-01;estudiante;ninguna;no;sí;valida;nuevo:C;sí
+S009;05/12/2026 16:46;Joaquín;Peña Galeano;"JOAQUIN.PENA.04@EJEMPLO.TEST ";+57 300 000 0004;cali;INC-2027-01;empleado;mas_3;no;sí;duplicada;duplicado;sí
+S010;06/12/2026 08:57;Ángela;Salgado Velásquez;angela.salgado.08@ejemplo.test;+57 300 000 0008;barranquilla;INC-2027-01;estudiante;de_1_a_3;no;sí;valida;nuevo:B;sí
+S011;06/12/2026 19:12;Paula;Yepes Cifuentes;paula.yepes.09@ejemplo.test;+57 300 000 0009;Medellín;ADU-2027-01;empresario;ninguna;no;sí;valida;nuevo:B;sí
+S012;07/12/2026 12:51;Natalia;ORDÓÑEZ   MUÑOZ;natalia.ordonez.10@ejemplo.test;(300) 000-0010;bucaramanga;LOG-2027-01;estudiante;mas_3;no;no;sin_autorizacion;revision:sin_autorizacion;sí
+S013;07/12/2026 14:45;Estefanía;Muñoz Cárdenas;estefania..munoz.11@ejemplo.test;(300) 000-0011;Pasto;ADU-2027-01;empresario;menos_1;no;sí;correo_doble_punto;revision:correo_invalido;sí
+S014;08/12/2026 15:17;Nicolás;Ibáñez Ospina;nicolas.ibanez.12@ejemplo.test;(300) 000-0012;Cartagena;LOG-2027-01;estudiante;menos_1;no;sí;valida;nuevo:C;sí
+S015;08/12/2026 09:11;Andrés;Salgado Núñez;andres.salgado.13@ejemplo.test;+57 300 000 00AB;Bucaramanga;LOG-2027-01;empresario;mas_3;no;sí;celular_con_letras;revision:celular_invalido;sí
+S016;09/12/2026 18:18;"  iván ";Bermúdez Garzón;ivan.bermudez.14@ejemplo.test;573000000014;Pasto;LOG-2027-01;estudiante;mas_3;no;sí;valida;nuevo:B;sí
+S017;10/12/2026 10:58;Andrés;Castaño Ibáñez;andres.castano.15@ejemplo.test;+57 300 000 0015;Bucaramanga;ADU-2027-01;empleado;ninguna;si;sí;valida;nuevo:A;sí
+S018;10/12/2026 15:17;Óscar;GALEANO   BERMÚDEZ;oscar.galeano.16@ejemplo.test;+57 300 000 0016;Cali;LOG-2027-01;empleado;menos_1;si;sí;valida;nuevo:A;sí
+S019;11/12/2026 09:54;Nicolás;IBÁÑEZ   OSPINA;"Nicolas.ibanez.12@ejemplo.test ";573000000012;Cartagena;LOG-2027-01;estudiante;menos_1;no;sí;duplicada;duplicado;sí
+S020;11/12/2026 18:01;María José;Garzón Montaño;maria.garzon.17@ejemplo.test;+57 300 000 0017;Cali;ADU-2027-01;empleado;mas_3;no;sí;valida;nuevo:A;sí
+S021;12/12/2026 15:22;Sara;Ordóñez Yepes;sara.ordonez.18@ejemplo.test;(300) 000-0018;Cartagena;INC-2027-01;otro;mas_3;no;sí;valida;nuevo:B;sí
+S022;12/12/2026 19:26;"  simón ";Peña Bermúdez;simon.pena.19@ejemplo.test;573000000019;Cúcuta;LOG-2027-01;empresario;menos_1;no;sí;valida;nuevo:B;sí
+S023;13/12/2026 13:56;Joaquín;Acuña Galeano;joaquin.acuna.20.ejemplo.test;573000000020;Pasto;LOG-2027-01;empresario;menos_1;no;sí;correo_sin_arroba;revision:correo_invalido;sí
+S024;14/12/2026 18:43;Sara;Peña Ibáñez;sara.pena.21@ejemplo.test;300 000 0021;Pereira;LOG-2027-01;empleado;mas_3;no;sí;valida;nuevo:A;sí
+S025;14/12/2026 11:22;"  natalia ";Garzón Zuluaga;natalia.garzon.22@ejemplo.test;300 000 00;Cúcuta;LOG-2027-01;otro;ninguna;no;sí;celular_corto;revision:celular_invalido;sí
+S026;15/12/2026 10:56;Laura;Zuluaga Galeano;laura.zuluaga.23@ejemplo.test;573000000023;Barranquilla;ADU-2027-01;empleado;mas_3;no;sí;valida;nuevo:A;sí
+S027;15/12/2026 08:10;Paula;Cárdenas Ibáñez;paula.cardenas.24@ejemplo.test;+57 300 000 0024;Pasto;ADU-2027-01;estudiante;ninguna;no;sí;valida;nuevo:C;sí
+S028;16/12/2026 19:52;"  joaquín ";Garzón Zuluaga;joaquin.garzon.25@ejemplo.test;573000000025;Bucaramanga;INC-2027-01;empleado;ninguna;no;sí;valida;nuevo:B;sí
+S029;16/12/2026 16:37;Sara;Peña Ibáñez;" sara.pena.21@EJEMPLO.TEST";+57 300 000 0021;Pereira;LOG-2027-01;empleado;mas_3;no;sí;duplicada;duplicado;sí
+S030;17/12/2026 09:04;Daniela;Ospina Londoño;daniela ospina.26@ejemplo.test;+57 300 000 0026;Ibagué;INC-2027-01;otro;mas_3;no;sí;correo_con_espacio;revision:correo_invalido;sí
+S031;18/12/2026 20:27;Ángela;Salgado Muñoz;angela.salgado.27@ejemplo.test;+57 300 000 0027;Bucaramanga;LOG-2027-01;otro;mas_3;no;no;sin_autorizacion;revision:sin_autorizacion;sí
+S032;18/12/2026 17:33;"  santiago ";Muñoz Ordóñez;santiago.munoz.28@ejemplo.test;573000000028;Bucaramanga;ADU-2027-01;estudiante;mas_3;si;sí;valida;nuevo:A;sí
+S033;19/12/2026 07:28;Laura;RINCÓN   CASTAÑO;laura.rincon.29@ejemplo.test;+57 300 000 0029;Pereira;EXP-2027-01;estudiante;menos_1;si;sí;valida_cohorte_pequena;nuevo:B;sí
+S034;19/12/2026 18:10;Santiago;Zuluaga Bermúdez;santiago.zuluaga.30@ejemplo.test;+57 300 000 0030;medellín;INC-2027-01;estudiante;ninguna;no;sí;valida;nuevo:C;sí
+S035;20/12/2026 17:56;Juan David;Núñez Muñoz;juan.nunez.31@ejemplo.test;300 000 0031;Ibagué;EXP-2027-01;empresario;mas_3;si;sí;cohorte_sin_cupo;revision:cohorte_sin_cupo;sí
+S036;20/12/2026 16:51;Sara;Acuña Núñez;sara.acuna.32@ejemplo.test;+57 300 000 0032;Cartagena;LOG-2027-01;estudiante;mas_3;no;sí;valida;nuevo:B;sí
+S037;21/12/2026 17:49;"  óscar ";Quintero Montaño;oscar.quintero.33@ejemplo.test;573000000033;Cartagena;ADU-2027-01;otro;menos_1;si;sí;valida;nuevo:B;sí
+S038;21/12/2026 17:00;Sara;Ospina Bermúdez;sara.ospina.34@ejemplo;300 000 0034;Santa Marta;INC-2027-01;empresario;menos_1;no;sí;correo_sin_dominio;revision:correo_invalido;sí
+S039;22/12/2026 13:40;"  óscar ";Garzón Rincón;oscar.garzon.35@ejemplo.test;+57 300 000 0035;Ibagué;INC-2027-01;empresario;ninguna;no;sí;valida;nuevo:B;sí
+S040;23/12/2026 15:53;Ángela;Garzón Acuña;angela.garzon.36@ejemplo.test;+57 300 000 0036;ibagué;ADU-2027-01;empresario;ninguna;si;sí;valida;nuevo:A;sí
+S041;23/12/2026 09:41;Óscar;Quintero Montaño;Oscar.quintero.33@ejemplo.test;300 000 0033;Cartagena;ADU-2027-01;otro;menos_1;si;sí;duplicada;duplicado;sí
+S042;24/12/2026 19:49;Óscar;Ospina Cifuentes;oscar.ospina.37@ejemplo.test;300 000 0037;medellín;ADU-2027-01;otro;menos_1;no;sí;valida;nuevo:C;sí
+S043;24/12/2026 12:37;Martín;Cifuentes Yepes;martin.cifuentes.38@ejemplo.test;(300) 000-0038;Cúcuta;INC-2027-01;otro;mas_3;no;sí;valida;nuevo:B;sí
+S044;25/12/2026 08:55;"  iván ";Cárdenas Acuña;ivan.cardenas.39@ejemplo.test;(300) 000-0039;Manizales;LOG-2027-01;estudiante;de_1_a_3;no;sí;valida;nuevo:B;sí
+S045;25/12/2026 12:59;;Peña Ordóñez;alejandra.pena.40@ejemplo.test;(300) 000-0040;Manizales;INC-2027-01;otro;de_1_a_3;si;sí;falta_nombres;revision:falta_nombres;sí
+S046;26/12/2026 18:10;"  julián ";Galeano Muñoz;julian.galeano.41@ejemplo.test;+57 300 000 0041;ibagué;EXP-2027-01;empresario;mas_3;no;sí;cohorte_sin_cupo;revision:cohorte_sin_cupo;sí
+S047;27/12/2026 12:42;Paula;BERMÚDEZ   YEPES;paula.bermudez.42@ejemplo.test;+57 300 000 0042;cali;ADU-2027-01;otro;menos_1;no;sí;valida;nuevo:C;sí
+S048;27/12/2026 10:05;"  mónica ";Núñez Cárdenas;monica.nunez.43@ejemplo.test;300 000 0043;santa marta;LOG-2027-01;empresario;ninguna;si;sí;valida;nuevo:A;sí
+S049;28/12/2026 17:31;Alejandra;Castaño Ibáñez;alejandra.castano.44@ejemplo.test;(300) 000-0044;Santa Marta;INC-2027-01;estudiante;menos_1;si;sí;valida;nuevo:B;sí
+S050;28/12/2026 17:07;Natalia;Ospina Zuluaga;natalia.ospina.45@ejemplo.test;+57 300 000 0045;Cartagena;INC-2027-01;empleado;ninguna;si;sí;valida;nuevo:A;sí
+S051;29/12/2026 14:43;Iván;Yepes Zuluaga;ivan.yepes.46@ejemplo.test;+57 300 000 0046;Medellín;ADU-2027-01;otro;menos_1;no;sí;valida;nuevo:C;sí
+S052;29/12/2026 13:31;Paula;Ospina Ibáñez;paula.ospina.47@ejemplo.test;573000000047;Cali;LOG-2027-01;empleado;menos_1;no;sí;valida;nuevo:B;sí
+S053;30/12/2026 16:55;"  estefanía ";Galeano Ospina;estefania.galeano.48@ejemplo.test;(300) 000-0048;Cartagena;EXP-2027-01;estudiante;ninguna;si;sí;cohorte_sin_cupo;revision:cohorte_sin_cupo;sí
+S054;31/12/2026 17:37;Simón;ACUÑA   YEPES;simon.acuna.49@ejemplo.test;+57 300 000 0049;cúcuta;LOG-2027-01;empresario;de_1_a_3;no;sí;valida;nuevo:A;sí
+S055;31/12/2026 18:43;Óscar;Velásquez Salgado;oscar.velasquez.50@ejemplo.test;(300) 000-0050;Bucaramanga;INC-2027-01;empleado;ninguna;no;sí;valida;nuevo:B;sí
+S056;01/01/2027 17:06;Alejandra;CASTAÑO   IBÁÑEZ;"  alejandra.castano.44@ejemplo.test  ";+57 300 000 0044;santa marta;INC-2027-01;estudiante;menos_1;si;sí;duplicada;duplicado;sí
+S057;01/01/2027 17:36;"  laura ";Acuña Londoño;laura.acuna.51@ejemplo.test;300 000 0051;Bucaramanga;LOG-2027-01;empresario;mas_3;no;sí;valida;nuevo:A;sí
+S058;02/01/2027 09:50;Joaquín;Castaño Velásquez;joaquin.castano.52@ejemplo.test;573000000052;Pereira;LOG-2027-01;empresario;de_1_a_3;si;sí;valida;nuevo:A;sí
+S059;02/01/2027 19:45;Paula;Ospina Ibáñez;PAULA.OSPINA.47@EJEMPLO.TEST;(300) 000-0047;Cali;LOG-2027-01;empleado;menos_1;no;sí;duplicada;duplicado;sí
+S060;03/01/2027 17:01;Simón;Patiño Velásquez;simon.patino.53@ejemplo.test;+57 300 000 0053;cúcuta;ADU-2027-01;empleado;mas_3;no;no;sin_autorizacion;revision:sin_autorizacion;sí

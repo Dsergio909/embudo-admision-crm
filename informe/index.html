@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe del embudo de admisión · 25/01/2027</title>
+<link rel="stylesheet" href="../recursos/ficha.css">
+</head>
+<body>
+<main class="hoja">
+<header class="encabezado"><div><p class="entidad">Instituto Alcaraván · Admisiones</p><h1>Informe del embudo de admisión</h1></div><p class="meta">Corte: 25/01/2027 · Negocios en el pipeline: 45 · Fuente: HubSpot (en esta demo, el simulador con fechas simuladas)</p></header>
+<section><h2><span class="n">1</span> Negocios por etapa</h2>
+<div class="tabla-envoltura"><table class="tabla">
+<thead><tr><th class="num">#</th><th>Etapa</th><th class="cifra">Hoy en la etapa</th><th class="cifra">Llegaron</th><th>Proporción del total</th><th class="cifra">Conversión desde la anterior</th><th class="cifra">Mediana de días en la etapa</th></tr></thead>
+<tbody><tr><td class="num">1</td><td>Solicitud recibida</td><td class="cifra">9</td><td class="cifra">45</td><td class="barra-celda"><span class="barra" style="width:100%"></span></td><td class="cifra">sin dato</td><td class="cifra">2,6 <span class="nota">(n=36)</span></td></tr><tr><td class="num">2</td><td>Contactado</td><td class="cifra">13</td><td class="cifra">36</td><td class="barra-celda"><span class="barra" style="width:80%"></span></td><td class="cifra">80,0 %</td><td class="cifra">4,1 <span class="nota">(n=23)</span></td></tr><tr><td class="num">3</td><td>Pago pendiente</td><td class="cifra">11</td><td class="cifra">18</td><td class="barra-celda"><span class="barra" style="width:40%"></span></td><td class="cifra">50,0 %</td><td class="cifra">3,1 <span class="nota">(n=7)</span></td></tr><tr><td class="num">4</td><td>Matriculado</td><td class="cifra">7</td><td class="cifra">7</td><td class="barra-celda"><span class="barra" style="width:16%"></span></td><td class="cifra">38,9 %</td><td class="cifra">sin dato</td></tr><tr><td class="num">5</td><td>No continúa <span class="nota">(fuera del embudo)</span></td><td class="cifra">5</td><td class="cifra">sin dato</td><td class="barra-celda"></td><td class="cifra">sin dato</td><td class="cifra">sin dato</td></tr></tbody></table></div></section>
+<section><h2><span class="n">2</span> Cómo se calcula</h2><ul class="definiciones"><li><strong>Hoy en la etapa:</strong> negocios cuya etapa actual es esa.</li><li><strong>Llegaron:</strong> negocios que entraron a esa etapa o a una posterior del embudo.</li><li><strong>Conversión:</strong> llegaron a la etapa ÷ llegaron a la etapa anterior.</li><li><strong>Mediana de días:</strong> días entre entrar y salir de la etapa, solo de los negocios que ya salieron (n).</li></ul><p class="nota">Cada cifra de esta página se recalcula aparte con <code>scripts/cuadre.mjs</code> y debe dar igual.</p></section>
+<footer class="pie">Instituto ficticio creado para una demostración. Todos los datos son inventados.</footer>
+</main>
+</body>
+</html>

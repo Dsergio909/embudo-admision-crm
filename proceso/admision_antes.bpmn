@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definiciones_antes" targetNamespace="https://ejemplo.test/bpmn/admision" exporter="fuente/construir_bpmn.mjs (bpmn-moddle para validar)" exporterVersion="1.0">
+  <bpmn:message id="Mensaje_solicitud" name="Solicitud (llega como correo)" />
+  <bpmn:message id="Mensaje_pedido_datos" name="Pedido de datos faltantes" />
+  <bpmn:message id="Mensaje_datos" name="Datos faltantes" />
+  <bpmn:message id="Mensaje_sin_cupo" name="Aviso de que no hay cupo" />
+  <bpmn:message id="Mensaje_agendar" name="Correo para agendar entrevista" />
+  <bpmn:message id="Mensaje_respuesta" name="Respuesta del aspirante" />
+  <bpmn:message id="Mensaje_decision" name="Decisión de admisión" />
+  <bpmn:collaboration id="Colaboracion_antes">
+    <bpmn:documentation>Caso ficticio con fines de portafolio. Instituto inventado de cursos cortos de comercio exterior. Sin datos reales.</bpmn:documentation>
+    <bpmn:participant id="Participante_aspirante" name="Aspirante" />
+    <bpmn:participant id="Participante_instituto" name="Instituto ficticio: admisiones" processRef="Proceso_admision_antes" />
+    <bpmn:messageFlow id="Mensaje_flujo_solicitud" name="Solicitud (llega como correo)" sourceRef="Participante_aspirante" targetRef="Inicio_correo" />
+    <bpmn:messageFlow id="Mensaje_flujo_pedido" name="Pedido de datos" sourceRef="Tarea_pedir_datos" targetRef="Participante_aspirante" />
+    <bpmn:messageFlow id="Mensaje_flujo_datos" name="Datos faltantes" sourceRef="Participante_aspirante" targetRef="Evento_datos_recibidos" />
+    <bpmn:messageFlow id="Mensaje_flujo_sin_cupo" name="No hay cupo" sourceRef="Tarea_avisar_sin_cupo" targetRef="Participante_aspirante" />
+    <bpmn:messageFlow id="Mensaje_flujo_agendar" name="Correo para agendar" sourceRef="Tarea_correo_agendar" targetRef="Participante_aspirante" />
+    <bpmn:messageFlow id="Mensaje_flujo_respuesta" name="Respuesta" sourceRef="Participante_aspirante" targetRef="Evento_respuesta" />
+    <bpmn:messageFlow id="Mensaje_flujo_decision" name="Decisión" sourceRef="Tarea_comunicar" targetRef="Participante_aspirante" />
+  </bpmn:collaboration>
+  <bpmn:process id="Proceso_admision_antes" name="Admisión de aspirantes, antes (a mano)" isExecutable="false">
+    <bpmn:laneSet id="Carriles_antes">
+      <bpmn:lane id="Carril_coordinacion" name="Coordinación académica">
+        <bpmn:flowNodeRef>Tarea_revisar_cupos</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Compuerta_cupo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_avisar_sin_cupo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Fin_sin_cupo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_decidir</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_comunicar</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Carril_asesor" name="Asesor de admisiones">
+        <bpmn:flowNodeRef>Inicio_correo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_copiar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_revisar_ojo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Compuerta_ya_estaba</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_actualizar_fila</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Union_ya_estaba</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Compuerta_completos</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_pedir_datos</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Espera_datos</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Evento_datos_recibidos</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Evento_sin_datos</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_completar_fila</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Fin_perdida</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Union_completos</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Union_recordatorio</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_correo_agendar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Espera_respuesta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Evento_respuesta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Evento_sin_respuesta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_agendar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Compuerta_se_acuerda</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Fin_olvidada</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_entrevistar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Tarea_anotar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Fin_anotado</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Inicio_correo" name="Correo de solicitud recibido">
+      <bpmn:outgoing>Flujo_01</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Def_Inicio_correo" messageRef="Mensaje_solicitud" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="Tarea_copiar" name="Copiar los datos a la hoja de Excel">
+      <bpmn:incoming>Flujo_01</bpmn:incoming>
+      <bpmn:outgoing>Flujo_02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Tarea_revisar_ojo" name="Revisar a ojo si ya estaba registrado">
+      <bpmn:incoming>Flujo_02</bpmn:incoming>
+      <bpmn:outgoing>Flujo_03</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Compuerta_ya_estaba" name="¿Ya estaba en la hoja?" default="Flujo_05">
+      <bpmn:incoming>Flujo_03</bpmn:incoming>
+      <bpmn:outgoing>Flujo_04</bpmn:outgoing>
+      <bpmn:outgoing>Flujo_05</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Tarea_actualizar_fila" name="Actualizar la fila que ya existía">
+      <bpmn:incoming>Flujo_04</bpmn:incoming>
+      <bpmn:outgoing>Flujo_06</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Union_ya_estaba" name="">
+      <bpmn:incoming>Flujo_05</bpmn:incoming>
+      <bpmn:incoming>Flujo_06</bpmn:incoming>
+      <bpmn:outgoing>Flujo_07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Compuerta_completos" name="¿Están completos los datos?" default="Flujo_09">
+      <bpmn:incoming>Flujo_07</bpmn:incoming>
+      <bpmn:outgoing>Flujo_08</bpmn:outgoing>
+      <bpmn:outgoing>Flujo_09</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="Tarea_pedir_datos" name="Pedir por correo los datos faltantes" messageRef="Mensaje_pedido_datos">
+      <bpmn:incoming>Flujo_08</bpmn:incoming>
+      <bpmn:outgoing>Flujo_10</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:eventBasedGateway id="Espera_datos" name="">
+      <bpmn:incoming>Flujo_10</bpmn:incoming>
+      <bpmn:outgoing>Flujo_11</bpmn:outgoing>
+      <bpmn:outgoing>Flujo_12</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Evento_datos_recibidos" name="Datos faltantes recibidos">
+      <bpmn:incoming>Flujo_11</bpmn:incoming>
+      <bpmn:outgoing>Flujo_13</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Def_Evento_datos_recibidos" messageRef="Mensaje_datos" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Evento_sin_datos" name="Pasa el tiempo sin los datos">
+      <bpmn:documentation>No hay un plazo definido: depende de cuándo alguien revise el correo.</bpmn:documentation>
+      <bpmn:incoming>Flujo_12</bpmn:incoming>
+      <bpmn:outgoing>Flujo_14</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Def_Evento_sin_datos" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="Tarea_completar_fila" name="Completar la fila en Excel">
+      <bpmn:incoming>Flujo_13</bpmn:incoming>
+      <bpmn:outgoing>Flujo_15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Fin_perdida" name="Solicitud perdida sin respuesta">
+      <bpmn:incoming>Flujo_14</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Union_completos" name="">
+      <bpmn:incoming>Flujo_09</bpmn:incoming>
+      <bpmn:incoming>Flujo_15</bpmn:incoming>
+      <bpmn:outgoing>Flujo_16</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Tarea_revisar_cupos" name="Revisar cupos en la hoja de cohortes">
+      <bpmn:incoming>Flujo_16</bpmn:incoming>
+      <bpmn:outgoing>Flujo_17</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Compuerta_cupo" name="¿Hay cupo en la cohorte?" default="Flujo_19">
+      <bpmn:incoming>Flujo_17</bpmn:incoming>
+      <bpmn:outgoing>Flujo_18</bpmn:outgoing>
+      <bpmn:outgoing>Flujo_19</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="Tarea_avisar_sin_cupo" name="Avisar por correo que no hay cupo" messageRef="Mensaje_sin_cupo">
+      <bpmn:incoming>Flujo_18</bpmn:incoming>
+      <bpmn:outgoing>Flujo_20</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="Fin_sin_cupo" name="Solicitud sin cupo">
+      <bpmn:incoming>Flujo_20</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Union_recordatorio" name="">
+      <bpmn:incoming>Flujo_19</bpmn:incoming>
+      <bpmn:incoming>Flujo_27</bpmn:incoming>
+      <bpmn:outgoing>Flujo_21</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="Tarea_correo_agendar" name="Escribir correo para agendar" messageRef="Mensaje_agendar">
+      <bpmn:incoming>Flujo_21</bpmn:incoming>
+      <bpmn:outgoing>Flujo_22</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:eventBasedGateway id="Espera_respuesta" name="">
+      <bpmn:incoming>Flujo_22</bpmn:incoming>
+      <bpmn:outgoing>Flujo_23</bpmn:outgoing>
+      <bpmn:outgoing>Flujo_24</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Evento_respuesta" name="Respuesta del aspirante recibida">
+      <bpmn:incoming>Flujo_23</bpmn:incoming>
+      <bpmn:outgoing>Flujo_25</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Def_Evento_respuesta" messageRef="Mensaje_respuesta" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Evento_sin_respuesta" name="Pasa el tiempo sin respuesta">
+      <bpmn:documentation>No hay un plazo definido: el seguimiento depende de la memoria del asesor.</bpmn:documentation>
+      <bpmn:incoming>Flujo_24</bpmn:incoming>
+      <bpmn:outgoing>Flujo_26</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Def_Evento_sin_respuesta" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="Tarea_agendar" name="Agendar la entrevista">
+      <bpmn:incoming>Flujo_25</bpmn:incoming>
+      <bpmn:outgoing>Flujo_29</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Compuerta_se_acuerda" name="¿Alguien se acuerda de escribirle otra vez?" default="Flujo_28">
+      <bpmn:incoming>Flujo_26</bpmn:incoming>
+      <bpmn:outgoing>Flujo_27</bpmn:outgoing>
+      <bpmn:outgoing>Flujo_28</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Fin_olvidada" name="Solicitud olvidada">
+      <bpmn:incoming>Flujo_28</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:manualTask id="Tarea_entrevistar" name="Entrevistar al aspirante">
+      <bpmn:incoming>Flujo_29</bpmn:incoming>
+      <bpmn:outgoing>Flujo_30</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:userTask id="Tarea_decidir" name="Decidir la admisión">
+      <bpmn:incoming>Flujo_30</bpmn:incoming>
+      <bpmn:outgoing>Flujo_31</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sendTask id="Tarea_comunicar" name="Comunicar la decisión por correo" messageRef="Mensaje_decision">
+      <bpmn:incoming>Flujo_31</bpmn:incoming>
+      <bpmn:outgoing>Flujo_32</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:userTask id="Tarea_anotar" name="Anotar el resultado en Excel">
+      <bpmn:incoming>Flujo_32</bpmn:incoming>
+      <bpmn:outgoing>Flujo_33</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Fin_anotado" name="Resultado anotado en Excel">
+      <bpmn:incoming>Flujo_33</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flujo_01" sourceRef="Inicio_correo" targetRef="Tarea_copiar" />
+    <bpmn:sequenceFlow id="Flujo_02" sourceRef="Tarea_copiar" targetRef="Tarea_revisar_ojo" />
+    <bpmn:sequenceFlow id="Flujo_03" sourceRef="Tarea_revisar_ojo" targetRef="Compuerta_ya_estaba" />
+    <bpmn:sequenceFlow id="Flujo_04" name="Sí, se nota" sourceRef="Compuerta_ya_estaba" targetRef="Tarea_actualizar_fila">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">el asesor reconoce el registro</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flujo_05" name="No, o no se nota" sourceRef="Compuerta_ya_estaba" targetRef="Union_ya_estaba" />
+    <bpmn:sequenceFlow id="Flujo_06" sourceRef="Tarea_actualizar_fila" targetRef="Union_ya_estaba" />
+    <bpmn:sequenceFlow id="Flujo_07" sourceRef="Union_ya_estaba" targetRef="Compuerta_completos" />
+    <bpmn:sequenceFlow id="Flujo_08" name="No" sourceRef="Compuerta_completos" targetRef="Tarea_pedir_datos">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">falta algún dato</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flujo_09" name="Sí" sourceRef="Compuerta_completos" targetRef="Union_completos" />
+    <bpmn:sequenceFlow id="Flujo_10" sourceRef="Tarea_pedir_datos" targetRef="Espera_datos" />
+    <bpmn:sequenceFlow id="Flujo_11" sourceRef="Espera_datos" targetRef="Evento_datos_recibidos" />
+    <bpmn:sequenceFlow id="Flujo_12" sourceRef="Espera_datos" targetRef="Evento_sin_datos" />
+    <bpmn:sequenceFlow id="Flujo_13" sourceRef="Evento_datos_recibidos" targetRef="Tarea_completar_fila" />
+    <bpmn:sequenceFlow id="Flujo_14" sourceRef="Evento_sin_datos" targetRef="Fin_perdida" />
+    <bpmn:sequenceFlow id="Flujo_15" sourceRef="Tarea_completar_fila" targetRef="Union_completos" />
+    <bpmn:sequenceFlow id="Flujo_16" sourceRef="Union_completos" targetRef="Tarea_revisar_cupos" />
+    <bpmn:sequenceFlow id="Flujo_17" sourceRef="Tarea_revisar_cupos" targetRef="Compuerta_cupo" />
+    <bpmn:sequenceFlow id="Flujo_18" name="No" sourceRef="Compuerta_cupo" targetRef="Tarea_avisar_sin_cupo">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">cohorte llena</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flujo_19" name="Sí" sourceRef="Compuerta_cupo" targetRef="Union_recordatorio" />
+    <bpmn:sequenceFlow id="Flujo_20" sourceRef="Tarea_avisar_sin_cupo" targetRef="Fin_sin_cupo" />
+    <bpmn:sequenceFlow id="Flujo_21" sourceRef="Union_recordatorio" targetRef="Tarea_correo_agendar" />
+    <bpmn:sequenceFlow id="Flujo_22" sourceRef="Tarea_correo_agendar" targetRef="Espera_respuesta" />
+    <bpmn:sequenceFlow id="Flujo_23" sourceRef="Espera_respuesta" targetRef="Evento_respuesta" />
+    <bpmn:sequenceFlow id="Flujo_24" sourceRef="Espera_respuesta" targetRef="Evento_sin_respuesta" />
+    <bpmn:sequenceFlow id="Flujo_25" sourceRef="Evento_respuesta" targetRef="Tarea_agendar" />
+    <bpmn:sequenceFlow id="Flujo_26" sourceRef="Evento_sin_respuesta" targetRef="Compuerta_se_acuerda" />
+    <bpmn:sequenceFlow id="Flujo_27" name="Sí" sourceRef="Compuerta_se_acuerda" targetRef="Union_recordatorio">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">alguien se acuerda</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flujo_28" name="No" sourceRef="Compuerta_se_acuerda" targetRef="Fin_olvidada" />
+    <bpmn:sequenceFlow id="Flujo_29" sourceRef="Tarea_agendar" targetRef="Tarea_entrevistar" />
+    <bpmn:sequenceFlow id="Flujo_30" sourceRef="Tarea_entrevistar" targetRef="Tarea_decidir" />
+    <bpmn:sequenceFlow id="Flujo_31" sourceRef="Tarea_decidir" targetRef="Tarea_comunicar" />
+    <bpmn:sequenceFlow id="Flujo_32" sourceRef="Tarea_comunicar" targetRef="Tarea_anotar" />
+    <bpmn:sequenceFlow id="Flujo_33" sourceRef="Tarea_anotar" targetRef="Fin_anotado" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagrama_antes" name="Admisión de aspirantes, antes (a mano)">
+    <bpmndi:BPMNPlane id="Plano_antes" bpmnElement="Colaboracion_antes">
+      <bpmndi:BPMNShape id="Participante_aspirante_di" bpmnElement="Participante_aspirante" isHorizontal="true"><dc:Bounds x="40" y="40" width="4365" height="70" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participante_instituto_di" bpmnElement="Participante_instituto" isHorizontal="true"><dc:Bounds x="40" y="210" width="4365" height="590" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Carril_coordinacion_di" bpmnElement="Carril_coordinacion" isHorizontal="true"><dc:Bounds x="70" y="210" width="4335" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Carril_asesor_di" bpmnElement="Carril_asesor" isHorizontal="true"><dc:Bounds x="70" y="410" width="4335" height="390" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Inicio_correo_di" bpmnElement="Inicio_correo"><dc:Bounds x="152" y="487" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="119" y="529" width="103" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_copiar_di" bpmnElement="Tarea_copiar"><dc:Bounds x="270" y="465" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_revisar_ojo_di" bpmnElement="Tarea_revisar_ojo"><dc:Bounds x="435" y="465" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Compuerta_ya_estaba_di" bpmnElement="Compuerta_ya_estaba" isMarkerVisible="true"><dc:Bounds x="640" y="480" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="615" y="444" width="101" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_actualizar_fila_di" bpmnElement="Tarea_actualizar_fila"><dc:Bounds x="765" y="605" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Union_ya_estaba_di" bpmnElement="Union_ya_estaba" isMarkerVisible="true"><dc:Bounds x="970" y="480" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Compuerta_completos_di" bpmnElement="Compuerta_completos" isMarkerVisible="true"><dc:Bounds x="1135" y="480" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1106" y="444" width="109" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_pedir_datos_di" bpmnElement="Tarea_pedir_datos"><dc:Bounds x="1260" y="465" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Espera_datos_di" bpmnElement="Espera_datos"><dc:Bounds x="1465" y="480" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Evento_datos_recibidos_di" bpmnElement="Evento_datos_recibidos"><dc:Bounds x="1637" y="487" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1609" y="529" width="93" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Evento_sin_datos_di" bpmnElement="Evento_sin_datos"><dc:Bounds x="1637" y="627" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1610" y="669" width="90" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_completar_fila_di" bpmnElement="Tarea_completar_fila"><dc:Bounds x="1755" y="465" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Fin_perdida_di" bpmnElement="Fin_perdida"><dc:Bounds x="1802" y="627" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1770" y="669" width="101" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Union_completos_di" bpmnElement="Union_completos" isMarkerVisible="true"><dc:Bounds x="1960" y="480" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_revisar_cupos_di" bpmnElement="Tarea_revisar_cupos"><dc:Bounds x="2085" y="270" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Compuerta_cupo_di" bpmnElement="Compuerta_cupo" isMarkerVisible="true"><dc:Bounds x="2290" y="285" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="2267" y="249" width="97" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_avisar_sin_cupo_di" bpmnElement="Tarea_avisar_sin_cupo"><dc:Bounds x="2415" y="270" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Fin_sin_cupo_di" bpmnElement="Fin_sin_cupo"><dc:Bounds x="2627" y="292" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="2607" y="334" width="77" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Union_recordatorio_di" bpmnElement="Union_recordatorio" isMarkerVisible="true"><dc:Bounds x="2785" y="480" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_correo_agendar_di" bpmnElement="Tarea_correo_agendar"><dc:Bounds x="2910" y="465" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Espera_respuesta_di" bpmnElement="Espera_respuesta"><dc:Bounds x="3115" y="480" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Evento_respuesta_di" bpmnElement="Evento_respuesta"><dc:Bounds x="3287" y="487" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="3262" y="529" width="87" height="44" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Evento_sin_respuesta_di" bpmnElement="Evento_sin_respuesta"><dc:Bounds x="3287" y="627" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="3260" y="669" width="90" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_agendar_di" bpmnElement="Tarea_agendar"><dc:Bounds x="3405" y="465" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Compuerta_se_acuerda_di" bpmnElement="Compuerta_se_acuerda" isMarkerVisible="true"><dc:Bounds x="3445" y="620" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="3410" y="570" width="121" height="44" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Fin_olvidada_di" bpmnElement="Fin_olvidada"><dc:Bounds x="3617" y="627" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="3607" y="669" width="57" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_entrevistar_di" bpmnElement="Tarea_entrevistar"><dc:Bounds x="3570" y="465" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_decidir_di" bpmnElement="Tarea_decidir"><dc:Bounds x="3735" y="270" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_comunicar_di" bpmnElement="Tarea_comunicar"><dc:Bounds x="3900" y="270" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_anotar_di" bpmnElement="Tarea_anotar"><dc:Bounds x="4065" y="465" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Fin_anotado_di" bpmnElement="Fin_anotado"><dc:Bounds x="4277" y="487" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="4244" y="529" width="103" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flujo_01_di" bpmnElement="Flujo_01"><di:waypoint x="188" y="505" /><di:waypoint x="270" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_02_di" bpmnElement="Flujo_02"><di:waypoint x="400" y="505" /><di:waypoint x="435" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_03_di" bpmnElement="Flujo_03"><di:waypoint x="565" y="505" /><di:waypoint x="640" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_04_di" bpmnElement="Flujo_04"><di:waypoint x="665" y="530" /><di:waypoint x="665" y="645" /><di:waypoint x="765" y="645" /><bpmndi:BPMNLabel><dc:Bounds x="671" y="544" width="70" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_05_di" bpmnElement="Flujo_05"><di:waypoint x="690" y="505" /><di:waypoint x="970" y="505" /><bpmndi:BPMNLabel><dc:Bounds x="704" y="485" width="97" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_06_di" bpmnElement="Flujo_06"><di:waypoint x="895" y="645" /><di:waypoint x="995" y="645" /><di:waypoint x="995" y="530" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_07_di" bpmnElement="Flujo_07"><di:waypoint x="1020" y="505" /><di:waypoint x="1135" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_08_di" bpmnElement="Flujo_08"><di:waypoint x="1185" y="505" /><di:waypoint x="1260" y="505" /><bpmndi:BPMNLabel><dc:Bounds x="1199" y="485" width="23" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_09_di" bpmnElement="Flujo_09"><di:waypoint x="1160" y="530" /><di:waypoint x="1160" y="750" /><di:waypoint x="1985" y="750" /><di:waypoint x="1985" y="530" /><bpmndi:BPMNLabel><dc:Bounds x="1166" y="544" width="23" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_10_di" bpmnElement="Flujo_10"><di:waypoint x="1390" y="505" /><di:waypoint x="1465" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_11_di" bpmnElement="Flujo_11"><di:waypoint x="1515" y="505" /><di:waypoint x="1637" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_12_di" bpmnElement="Flujo_12"><di:waypoint x="1490" y="530" /><di:waypoint x="1490" y="645" /><di:waypoint x="1637" y="645" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_13_di" bpmnElement="Flujo_13"><di:waypoint x="1673" y="505" /><di:waypoint x="1755" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_14_di" bpmnElement="Flujo_14"><di:waypoint x="1673" y="645" /><di:waypoint x="1802" y="645" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_15_di" bpmnElement="Flujo_15"><di:waypoint x="1885" y="505" /><di:waypoint x="1960" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_16_di" bpmnElement="Flujo_16"><di:waypoint x="2010" y="505" /><di:waypoint x="2150" y="505" /><di:waypoint x="2150" y="350" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_17_di" bpmnElement="Flujo_17"><di:waypoint x="2215" y="310" /><di:waypoint x="2290" y="310" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_18_di" bpmnElement="Flujo_18"><di:waypoint x="2340" y="310" /><di:waypoint x="2415" y="310" /><bpmndi:BPMNLabel><dc:Bounds x="2354" y="290" width="23" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_19_di" bpmnElement="Flujo_19"><di:waypoint x="2315" y="335" /><di:waypoint x="2315" y="505" /><di:waypoint x="2785" y="505" /><bpmndi:BPMNLabel><dc:Bounds x="2321" y="349" width="23" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_20_di" bpmnElement="Flujo_20"><di:waypoint x="2545" y="310" /><di:waypoint x="2627" y="310" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_21_di" bpmnElement="Flujo_21"><di:waypoint x="2835" y="505" /><di:waypoint x="2910" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_22_di" bpmnElement="Flujo_22"><di:waypoint x="3040" y="505" /><di:waypoint x="3115" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_23_di" bpmnElement="Flujo_23"><di:waypoint x="3165" y="505" /><di:waypoint x="3287" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_24_di" bpmnElement="Flujo_24"><di:waypoint x="3140" y="530" /><di:waypoint x="3140" y="645" /><di:waypoint x="3287" y="645" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_25_di" bpmnElement="Flujo_25"><di:waypoint x="3323" y="505" /><di:waypoint x="3405" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_26_di" bpmnElement="Flujo_26"><di:waypoint x="3323" y="645" /><di:waypoint x="3445" y="645" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_27_di" bpmnElement="Flujo_27"><di:waypoint x="3470" y="670" /><di:waypoint x="3470" y="750" /><di:waypoint x="2810" y="750" /><di:waypoint x="2810" y="530" /><bpmndi:BPMNLabel><dc:Bounds x="3476" y="684" width="23" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_28_di" bpmnElement="Flujo_28"><di:waypoint x="3495" y="645" /><di:waypoint x="3617" y="645" /><bpmndi:BPMNLabel><dc:Bounds x="3509" y="625" width="23" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_29_di" bpmnElement="Flujo_29"><di:waypoint x="3535" y="505" /><di:waypoint x="3570" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_30_di" bpmnElement="Flujo_30"><di:waypoint x="3700" y="505" /><di:waypoint x="3800" y="505" /><di:waypoint x="3800" y="350" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_31_di" bpmnElement="Flujo_31"><di:waypoint x="3865" y="310" /><di:waypoint x="3900" y="310" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_32_di" bpmnElement="Flujo_32"><di:waypoint x="4030" y="310" /><di:waypoint x="4130" y="310" /><di:waypoint x="4130" y="465" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_33_di" bpmnElement="Flujo_33"><di:waypoint x="4195" y="505" /><di:waypoint x="4277" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Mensaje_flujo_solicitud_di" bpmnElement="Mensaje_flujo_solicitud"><di:waypoint x="170" y="110" /><di:waypoint x="170" y="487" /><bpmndi:BPMNLabel><dc:Bounds x="176" y="120" width="123" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Mensaje_flujo_pedido_di" bpmnElement="Mensaje_flujo_pedido"><di:waypoint x="1325" y="465" /><di:waypoint x="1325" y="110" /><bpmndi:BPMNLabel><dc:Bounds x="1331" y="120" width="97" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Mensaje_flujo_datos_di" bpmnElement="Mensaje_flujo_datos"><di:waypoint x="1655" y="110" /><di:waypoint x="1655" y="487" /><bpmndi:BPMNLabel><dc:Bounds x="1661" y="120" width="93" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Mensaje_flujo_sin_cupo_di" bpmnElement="Mensaje_flujo_sin_cupo"><di:waypoint x="2480" y="270" /><di:waypoint x="2480" y="110" /><bpmndi:BPMNLabel><dc:Bounds x="2486" y="120" width="76" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Mensaje_flujo_agendar_di" bpmnElement="Mensaje_flujo_agendar"><di:waypoint x="2975" y="465" /><di:waypoint x="2975" y="110" /><bpmndi:BPMNLabel><dc:Bounds x="2981" y="120" width="120" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Mensaje_flujo_respuesta_di" bpmnElement="Mensaje_flujo_respuesta"><di:waypoint x="3305" y="110" /><di:waypoint x="3305" y="487" /><bpmndi:BPMNLabel><dc:Bounds x="3311" y="120" width="67" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Mensaje_flujo_decision_di" bpmnElement="Mensaje_flujo_decision"><di:waypoint x="3965" y="270" /><di:waypoint x="3965" y="110" /><bpmndi:BPMNLabel><dc:Bounds x="3971" y="120" width="56" height="16" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

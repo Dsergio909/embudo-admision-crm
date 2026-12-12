@@ -1,0 +1,105 @@
+{
+  "nota": "Conteos calculados por scripts/comparar.mjs a partir de los dos .bpmn. Caso ficticio: no hay tiempos, porcentajes ni costos medidos.",
+  "definiciones": {
+    "tareas_personas": "Tareas en los carriles de personas (Asesor, Coordinación): de usuario, manuales y envíos que escribe una persona.",
+    "tareas_usuario": "Tareas de usuario (userTask): una persona trabaja en un programa (Excel, correo, CRM).",
+    "tareas_manuales": "Tareas manuales (manualTask): una persona sin programa (la entrevista).",
+    "envios_personas": "Tareas de envío (sendTask) en carriles de personas: correos escritos a mano.",
+    "tareas_servicio": "Tareas de servicio (serviceTask): las hace el sistema.",
+    "envios_sistema": "Tareas de envío (sendTask) en el carril Sistema: correos automáticos.",
+    "traspasos_carriles": "Flujos de secuencia cuyo origen y destino están en carriles distintos.",
+    "decisiones_personas": "Compuertas exclusivas que dividen el flujo, en carriles de personas.",
+    "decisiones_sistema": "Compuertas exclusivas que dividen el flujo, en el carril Sistema.",
+    "uniones": "Compuertas exclusivas que solo unen caminos.",
+    "esperas_eventos": "Compuertas basadas en eventos (esperar lo que pase primero).",
+    "temporizadores": "Eventos de temporizador (de inicio o intermedios).",
+    "mensajes_aspirante": "Flujos de mensaje entre el aspirante y el instituto.",
+    "rutas_excepcion": "Eventos de error de borde (ruta de excepción para lo inválido).",
+    "puntos_perdida": "Fines a los que se llega desde un temporizador sin que nadie actúe antes: la solicitud se queda sin respuesta."
+  },
+  "antes": {
+    "tareas_personas": 13,
+    "tareas_usuario": 8,
+    "tareas_manuales": 1,
+    "envios_personas": 4,
+    "tareas_servicio": 0,
+    "envios_sistema": 0,
+    "traspasos_carriles": 4,
+    "decisiones_personas": 4,
+    "decisiones_sistema": 0,
+    "uniones": 3,
+    "esperas_eventos": 2,
+    "temporizadores": 2,
+    "mensajes_aspirante": 7,
+    "rutas_excepcion": 0,
+    "puntos_perdida": 2
+  },
+  "despues": {
+    "tareas_personas": 6,
+    "tareas_usuario": 3,
+    "tareas_manuales": 1,
+    "envios_personas": 2,
+    "tareas_servicio": 13,
+    "envios_sistema": 3,
+    "traspasos_carriles": 5,
+    "decisiones_personas": 0,
+    "decisiones_sistema": 5,
+    "uniones": 4,
+    "esperas_eventos": 1,
+    "temporizadores": 3,
+    "mensajes_aspirante": 6,
+    "rutas_excepcion": 1,
+    "puntos_perdida": 1
+  },
+  "detalle": {
+    "antes": {
+      "tareas_personas": [
+        "Copiar los datos a la hoja de Excel",
+        "Revisar a ojo si ya estaba registrado",
+        "Actualizar la fila que ya existía",
+        "Pedir por correo los datos faltantes",
+        "Completar la fila en Excel",
+        "Revisar cupos en la hoja de cohortes",
+        "Avisar por correo que no hay cupo",
+        "Escribir correo para agendar",
+        "Agendar la entrevista",
+        "Entrevistar al aspirante",
+        "Decidir la admisión",
+        "Comunicar la decisión por correo",
+        "Anotar el resultado en Excel"
+      ],
+      "puntos_perdida": [
+        "Solicitud perdida sin respuesta",
+        "Solicitud olvidada"
+      ],
+      "decisiones_personas": [
+        "¿Ya estaba en la hoja?",
+        "¿Están completos los datos?",
+        "¿Hay cupo en la cohorte?",
+        "¿Alguien se acuerda de escribirle otra vez?"
+      ],
+      "decisiones_sistema": []
+    },
+    "despues": {
+      "tareas_personas": [
+        "Revisar la solicitud y su motivo",
+        "Escribir al aspirante el siguiente paso",
+        "Agendar la entrevista",
+        "Entrevistar al aspirante",
+        "Decidir la admisión",
+        "Comunicar la decisión por correo"
+      ],
+      "puntos_perdida": [
+        "Negocio quieto tras 2 recordatorios"
+      ],
+      "decisiones_personas": [],
+      "decisiones_sistema": [
+        "¿Hay cupo en la cohorte?",
+        "¿Ya existe el contacto?",
+        "¿Ya tiene negocio en esa cohorte?",
+        "¿Es la primera vez completa?",
+        "¿Ya recibió 2 recordatorios?"
+      ]
+    }
+  }
+}

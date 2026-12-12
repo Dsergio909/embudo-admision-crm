@@ -1,0 +1,755 @@
+{
+  "version_n8n": "2.49.9",
+  "fecha": "2026-12-12T17:16:42.381Z",
+  "pasos": {
+    "filas": {
+      "total": 60,
+      "como_se_esperaba": 60,
+      "totales": {
+        "contactos": 38,
+        "negocios": 38,
+        "aspirantes": 38,
+        "revision": 16,
+        "confirmaciones": 38
+      },
+      "totales_esperados": {
+        "contactos": 38,
+        "negocios": 38,
+        "aspirantes": 38,
+        "revision": 16,
+        "confirmaciones": 38
+      },
+      "totales_ok": true,
+      "detalle": [
+        {
+          "id": "S001",
+          "caso": "valida_cohorte_pequena",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S002",
+          "caso": "celular_otro_pais",
+          "esperado": "revision:celular_invalido",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S003",
+          "caso": "falta_ciudad",
+          "esperado": "revision:falta_ciudad",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S004",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S005",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S006",
+          "caso": "celular_fijo",
+          "esperado": "revision:celular_invalido",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S007",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S008",
+          "caso": "valida",
+          "esperado": "nuevo:C",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S009",
+          "caso": "duplicada",
+          "esperado": "duplicado",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S010",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S011",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S012",
+          "caso": "sin_autorizacion",
+          "esperado": "revision:sin_autorizacion",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S013",
+          "caso": "correo_doble_punto",
+          "esperado": "revision:correo_invalido",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S014",
+          "caso": "valida",
+          "esperado": "nuevo:C",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S015",
+          "caso": "celular_con_letras",
+          "esperado": "revision:celular_invalido",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S016",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S017",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S018",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S019",
+          "caso": "duplicada",
+          "esperado": "duplicado",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S020",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S021",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S022",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S023",
+          "caso": "correo_sin_arroba",
+          "esperado": "revision:correo_invalido",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S024",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S025",
+          "caso": "celular_corto",
+          "esperado": "revision:celular_invalido",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S026",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S027",
+          "caso": "valida",
+          "esperado": "nuevo:C",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S028",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S029",
+          "caso": "duplicada",
+          "esperado": "duplicado",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S030",
+          "caso": "correo_con_espacio",
+          "esperado": "revision:correo_invalido",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S031",
+          "caso": "sin_autorizacion",
+          "esperado": "revision:sin_autorizacion",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S032",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S033",
+          "caso": "valida_cohorte_pequena",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S034",
+          "caso": "valida",
+          "esperado": "nuevo:C",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S035",
+          "caso": "cohorte_sin_cupo",
+          "esperado": "revision:cohorte_sin_cupo",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S036",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S037",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S038",
+          "caso": "correo_sin_dominio",
+          "esperado": "revision:correo_invalido",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S039",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S040",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S041",
+          "caso": "duplicada",
+          "esperado": "duplicado",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S042",
+          "caso": "valida",
+          "esperado": "nuevo:C",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S043",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S044",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S045",
+          "caso": "falta_nombres",
+          "esperado": "revision:falta_nombres",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S046",
+          "caso": "cohorte_sin_cupo",
+          "esperado": "revision:cohorte_sin_cupo",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S047",
+          "caso": "valida",
+          "esperado": "nuevo:C",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S048",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S049",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S050",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S051",
+          "caso": "valida",
+          "esperado": "nuevo:C",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S052",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S053",
+          "caso": "cohorte_sin_cupo",
+          "esperado": "revision:cohorte_sin_cupo",
+          "respuesta": "en_revision",
+          "fallas": []
+        },
+        {
+          "id": "S054",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S055",
+          "caso": "valida",
+          "esperado": "nuevo:B",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S056",
+          "caso": "duplicada",
+          "esperado": "duplicado",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S057",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S058",
+          "caso": "valida",
+          "esperado": "nuevo:A",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S059",
+          "caso": "duplicada",
+          "esperado": "duplicado",
+          "respuesta": "recibida",
+          "fallas": []
+        },
+        {
+          "id": "S060",
+          "caso": "sin_autorizacion",
+          "esperado": "revision:sin_autorizacion",
+          "respuesta": "en_revision",
+          "fallas": []
+        }
+      ]
+    },
+    "idempotencia": {
+      "ok": true,
+      "antes": {
+        "contactos": 38,
+        "negocios": 38,
+        "aspirantes": 38,
+        "revision": 16,
+        "confirmaciones": 38
+      },
+      "despues": {
+        "contactos": 38,
+        "negocios": 38,
+        "aspirantes": 38,
+        "revision": 16,
+        "confirmaciones": 38
+      },
+      "respuestas_coherentes": true
+    },
+    "envio_simultaneo": {
+      "ok": true,
+      "respuestas": [
+        {
+          "http": 200,
+          "estado": "recibida",
+          "codigo": 200,
+          "numero": "81039",
+          "calificacion": "B",
+          "duplicado": false,
+          "mensajes": [
+            "Recibimos tu solicitud. Te enviamos un correo con el número."
+          ]
+        },
+        {
+          "http": 200,
+          "estado": "recibida",
+          "codigo": 200,
+          "numero": "81039",
+          "calificacion": "B",
+          "duplicado": true,
+          "mensajes": [
+            "Ya teníamos tu solicitud para esta cohorte. Actualizamos tus datos."
+          ]
+        }
+      ],
+      "fallas": []
+    },
+    "fallos": {
+      "ok": true,
+      "fallos_inyectados": 8,
+      "fallos_aplicados": 8,
+      "detalle_aplicados": {
+        "429": 4,
+        "500": 3,
+        "timeout": 1
+      },
+      "pasajeras": {
+        "total": 5,
+        "fallas": []
+      },
+      "persistente": {
+        "respuesta": "en_revision",
+        "en_cola_visible": 1,
+        "al_volver_hubspot": "recibida",
+        "fallas": []
+      }
+    },
+    "seguimiento": {
+      "ok": true,
+      "movimientos_de_etapa": 66,
+      "corridas": [
+        {
+          "hoy": "2027-01-12",
+          "esperados": 29,
+          "enviados": 29,
+          "resumenes": 1,
+          "ok": true,
+          "respuesta": {
+            "http": 200,
+            "hoy": "2027-01-12",
+            "negocios_abiertos": 33,
+            "quietos": 29,
+            "recordatorios_enviados": 29,
+            "resumen_enviado": true
+          }
+        },
+        {
+          "hoy": "2027-01-12",
+          "esperados": 0,
+          "enviados": 0,
+          "resumenes": 0,
+          "ok": true,
+          "respuesta": {
+            "http": 200,
+            "hoy": "2027-01-12",
+            "negocios_abiertos": 33,
+            "quietos": 29,
+            "recordatorios_enviados": 0,
+            "resumen_enviado": false
+          }
+        },
+        {
+          "hoy": "2027-01-13",
+          "esperados": 3,
+          "enviados": 3,
+          "resumenes": 1,
+          "ok": true,
+          "respuesta": {
+            "http": 200,
+            "hoy": "2027-01-13",
+            "negocios_abiertos": 33,
+            "quietos": 32,
+            "recordatorios_enviados": 3,
+            "resumen_enviado": true
+          }
+        },
+        {
+          "hoy": "2027-01-16",
+          "esperados": 30,
+          "enviados": 30,
+          "resumenes": 1,
+          "ok": true,
+          "respuesta": {
+            "http": 200,
+            "hoy": "2027-01-16",
+            "negocios_abiertos": 33,
+            "quietos": 33,
+            "recordatorios_enviados": 30,
+            "resumen_enviado": true
+          }
+        },
+        {
+          "hoy": "2027-01-17",
+          "esperados": 3,
+          "enviados": 3,
+          "resumenes": 1,
+          "ok": true,
+          "respuesta": {
+            "http": 200,
+            "hoy": "2027-01-17",
+            "negocios_abiertos": 33,
+            "quietos": 33,
+            "recordatorios_enviados": 3,
+            "resumen_enviado": true
+          }
+        },
+        {
+          "hoy": "2027-01-21",
+          "esperados": 1,
+          "enviados": 1,
+          "resumenes": 1,
+          "ok": true,
+          "respuesta": {
+            "http": 200,
+            "hoy": "2027-01-21",
+            "negocios_abiertos": 33,
+            "quietos": 33,
+            "recordatorios_enviados": 1,
+            "resumen_enviado": true
+          }
+        },
+        {
+          "hoy": "2027-01-25",
+          "esperados": 0,
+          "enviados": 0,
+          "resumenes": 1,
+          "ok": true,
+          "respuesta": {
+            "http": 200,
+            "hoy": "2027-01-25",
+            "negocios_abiertos": 33,
+            "quietos": 33,
+            "recordatorios_enviados": 0,
+            "resumen_enviado": true
+          }
+        },
+        {
+          "hoy": "2027-01-25",
+          "esperados": 0,
+          "enviados": 0,
+          "resumenes": 0,
+          "ok": true,
+          "respuesta": {
+            "http": 200,
+            "hoy": "2027-01-25",
+            "negocios_abiertos": 33,
+            "quietos": 33,
+            "recordatorios_enviados": 0,
+            "resumen_enviado": false
+          }
+        }
+      ],
+      "negocios_con_recordatorio": 33,
+      "recordatorios_totales": 66,
+      "maximo_por_negocio": 2,
+      "repetido_el_mismo_dia": false,
+      "contador_en_hubspot_cuadra": true
+    },
+    "cuadre": {
+      "ok": true,
+      "corte": "2027-01-25",
+      "cifras_revisadas": 46,
+      "diferencias": [],
+      "indicadores": {
+        "fecha": "2027-01-25",
+        "total_negocios": 45,
+        "etapas": [
+          {
+            "clave": "solicitud_recibida",
+            "nombre": "Solicitud recibida",
+            "embudo": true,
+            "conteo": 9,
+            "llegaron": 45,
+            "conversion": null,
+            "mediana_dias": 2.6,
+            "salieron": 36
+          },
+          {
+            "clave": "contactado",
+            "nombre": "Contactado",
+            "embudo": true,
+            "conteo": 13,
+            "llegaron": 36,
+            "conversion": 0.8,
+            "mediana_dias": 4.1,
+            "salieron": 23
+          },
+          {
+            "clave": "pago_pendiente",
+            "nombre": "Pago pendiente",
+            "embudo": true,
+            "conteo": 11,
+            "llegaron": 18,
+            "conversion": 0.5,
+            "mediana_dias": 3.1,
+            "salieron": 7
+          },
+          {
+            "clave": "matriculado",
+            "nombre": "Matriculado",
+            "embudo": true,
+            "conteo": 7,
+            "llegaron": 7,
+            "conversion": 0.389,
+            "mediana_dias": null,
+            "salieron": 0
+          },
+          {
+            "clave": "no_continua",
+            "nombre": "No continúa",
+            "embudo": false,
+            "conteo": 5,
+            "llegaron": null,
+            "conversion": null,
+            "mediana_dias": null,
+            "salieron": 0
+          }
+        ]
+      }
+    },
+    "casos_borde": {
+      "ok": true,
+      "casos": 4,
+      "bien": 4,
+      "otra_cohorte": {
+        "ok": true,
+        "respuesta": "recibida",
+        "negocios": 2,
+        "filas_airtable": 2,
+        "una_en_cada_cohorte": true,
+        "inscritos_primera_antes": 2,
+        "inscritos_primera_despues": 2
+      },
+      "ultimo_cupo": {
+        "ok": true,
+        "respuestas": [
+          "en_revision",
+          "recibida"
+        ],
+        "inscritos": 17,
+        "cupos": 17
+      },
+      "airtable_falla_tras_crear_negocio": {
+        "ok": true,
+        "primera": "en_revision",
+        "al_reenviar": "recibida",
+        "negocios": 1,
+        "filas_airtable": 1,
+        "confirmaciones": 1
+      },
+      "duplicado_actualiza": {
+        "ok": true,
+        "respuesta": "recibida",
+        "ciudad_hubspot": "Puerto Carreño",
+        "ciudad_airtable": "Puerto Carreño"
+      }
+    }
+  },
+  "totales_finales": {
+    "contactos": 45,
+    "negocios": 45,
+    "aspirantes": 45,
+    "revision": 17,
+    "confirmaciones": 45,
+    "recordatorios": 66,
+    "resumenes_equipo": 6
+  },
+  "ok": true,
+  "duracion_segundos": 198,
+  "linea": "E2E: 60/60 filas como se esperaba · idempotencia OK · simultáneo OK · fallos OK · seguimiento OK · cuadre OK · casos borde OK"
+}

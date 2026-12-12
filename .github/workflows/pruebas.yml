@@ -1,0 +1,47 @@
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: "Correr también la prueba de punta a punta con n8n (tarda varios minutos)"
+        type: boolean
+        default: false
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Pruebas unitarias, contrato del simulador y flujos al día
+        run: npm test
+      - name: Diagramas BPMN del proceso (validación y tabla de cambios)
+        working-directory: proceso
+        run: |
+          npm ci
+          npm test
+
+  e2e:
+    # Manual: descarga n8n con npx y tarda. Se corre desde la pestaña Actions.
+    if: github.event_name == 'workflow_dispatch' && inputs.e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prueba de punta a punta
+        run: npm run e2e
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-e2e
+          path: resultados/e2e_*.json

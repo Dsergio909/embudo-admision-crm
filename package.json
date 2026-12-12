@@ -1,0 +1,22 @@
+{
+  "name": "embudo-admision-crm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Embudo de admisión automatizado con n8n, HubSpot y Airtable. Probado contra un simulador local de sus API.",
+  "license": "MIT",
+  "author": "Sergio García Celis",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"pruebas/*.test.mjs\"",
+    "e2e": "node scripts/e2e.mjs",
+    "construir": "node scripts/construir_flujos.mjs",
+    "datos": "node scripts/generar_datos.mjs",
+    "demo": "node scripts/demo.mjs",
+    "capturas": "node scripts/capturas.mjs",
+    "preparar:hubspot": "node scripts/preparar_hubspot.mjs",
+    "preparar:airtable": "node scripts/preparar_airtable.mjs",
+    "cuadre": "node scripts/cuadre.mjs"
+  }
+}

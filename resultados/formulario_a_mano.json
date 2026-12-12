@@ -1,0 +1,135 @@
+{
+  "fecha": "2026-12-12T17:33:28.080Z",
+  "controles_revisados": 32,
+  "como_se_esperaba": 32,
+  "controles": [
+    {
+      "que": "Las 4 cohortes aparecen en la lista",
+      "ok": true
+    },
+    {
+      "que": "Cada campo tiene su etiqueta (label)",
+      "ok": true
+    },
+    {
+      "que": "Tab recorre los campos en orden (nombres > apellidos > correo > celular > ciudad > cohorte > situacion=empleado > experiencia=ninguna > financia=si > autoriza_datos > enviar)",
+      "ok": true
+    },
+    {
+      "que": "Enviar vacío muestra 10 errores, uno junto a cada campo",
+      "ok": true
+    },
+    {
+      "que": "El foco va al resumen de errores",
+      "ok": true
+    },
+    {
+      "que": "Los campos con error quedan marcados con aria-invalid",
+      "ok": true
+    },
+    {
+      "que": "El enlace del resumen lleva al campo (celular)",
+      "ok": true
+    },
+    {
+      "que": "correo: «ana.perez@ejemplo» da error y «ana.perez@ejemplo.test» lo quita",
+      "ok": true
+    },
+    {
+      "que": "correo: «ana..perez@ejemplo.test» da error y «ana.perez@ejemplo.test» lo quita",
+      "ok": true
+    },
+    {
+      "que": "celular: «300 000 00» da error y «300 000 0099» lo quita",
+      "ok": true
+    },
+    {
+      "que": "celular: «601 000 0099» da error y «+57 300 000 0099» lo quita",
+      "ok": true
+    },
+    {
+      "que": "celular: «300 000 00AB» da error y «300 000 0099» lo quita",
+      "ok": true
+    },
+    {
+      "que": "nombres: al escribirlo se quita el error",
+      "ok": true
+    },
+    {
+      "que": "apellidos: al escribirlo se quita el error",
+      "ok": true
+    },
+    {
+      "que": "ciudad: al escribirlo se quita el error",
+      "ok": true
+    },
+    {
+      "que": "La cohorte se elige con las flechas",
+      "ok": true
+    },
+    {
+      "que": "Situación: Espacio marca y la flecha cambia de opción",
+      "ok": true
+    },
+    {
+      "que": "Experiencia se elige con el teclado",
+      "ok": true
+    },
+    {
+      "que": "Financia se elige con clic",
+      "ok": true
+    },
+    {
+      "que": "La autorización se marca con Espacio",
+      "ok": true
+    },
+    {
+      "que": "Ya no queda ningún error a la vista",
+      "ok": true
+    },
+    {
+      "que": "Al recargar, el formulario queda vacío y sin errores",
+      "ok": true
+    },
+    {
+      "que": "Enviar llega a n8n y muestra la constancia «Recibida» con su número",
+      "ok": true
+    },
+    {
+      "que": "El foco va a la constancia",
+      "ok": true
+    },
+    {
+      "que": "Enviar dos veces lo mismo dice «Ya teníamos esta solicitud»",
+      "ok": true
+    },
+    {
+      "que": "Sin conexión avisa y deja los datos escritos",
+      "ok": true
+    },
+    {
+      "que": "En celular no hay barra horizontal",
+      "ok": true
+    },
+    {
+      "que": "Llegó un correo de confirmación a la bandeja local",
+      "ok": true
+    },
+    {
+      "que": "n8n acepta el dueño de prueba por su API interna (/rest/owner/setup)",
+      "ok": true
+    },
+    {
+      "que": "Lienzo de EmbudoEntrada001 capturado",
+      "ok": true
+    },
+    {
+      "que": "Lienzo de EmbudoSeguimient capturado",
+      "ok": true
+    },
+    {
+      "que": "Lienzo de EmbudoReporte001 capturado",
+      "ok": true
+    }
+  ]
+}

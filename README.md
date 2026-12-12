@@ -1,0 +1,167 @@
+# Embudo de admisión con CRM
+
+![Pruebas](https://github.com/Dsergio909/embudo-admision-crm/actions/workflows/pruebas.yml/badge.svg)
+
+**Demostración con datos ficticios.** El Instituto Alcaraván no existe y todas las personas, correos y celulares son inventados.
+
+Armé el proceso de admisión de un instituto de cursos cortos: una persona llena la ficha, la solicitud entra sola al CRM y a una base de datos y le llega un correo. Lo que no puede entrar queda en una cola, con su motivo, para que alguien lo revise. Lo hice con **n8n** (automatización), **HubSpot** (CRM), **Airtable** (base de datos) y **Node**. Todo corre en tu computador contra un simulador de HubSpot y Airtable, sin cuentas.
+
+> **En 30 segundos:** mandé 60 solicitudes ficticias al mismo webhook que usa el formulario y las 60 terminaron donde debían: 38 entraron al CRM, 16 quedaron en revisión con su motivo y 6 duplicadas no crearon nada nuevo. Las mandé todas otra vez y no se duplicó nada. Con 8 fallos de las API metidos a propósito no se perdió ninguna. Y cada cifra del informe la recalculo aparte: 46 de 46 dan igual.
+
+![Antes: la hoja de Excel llevada a mano](docs/capturas/00_antes_hoja_manual.png)
+
+## El problema
+
+Las solicitudes llegan por un formulario y alguien las copia a mano a una hoja de Excel. Cada quien escribe distinto, hay repetidas y nadie sabe a quién ya se llamó. La hoja de arriba es un ejemplo generado con los mismos datos ficticios: así se ve después de unas semanas.
+
+## Qué hace
+
+**1. Entrada (`workflows/01_entrada.json`).** El formulario manda la solicitud a un webhook de n8n, que es una dirección que recibe datos. n8n la valida, la normaliza y la califica con puntos visibles (A, B o C). Si todo está bien:
+- crea o actualiza el contacto en HubSpot (sin duplicar por correo),
+- crea un negocio en el pipeline «Admisiones», asociado al contacto,
+- copia al aspirante en Airtable,
+- y manda el correo de confirmación con el número de solicitud.
+
+Si falta algo, la cohorte ya no tiene cupos o la persona no autorizó el uso de sus datos, la solicitud va a la tabla `Revision_manual` de Airtable con el motivo escrito. Sin autorización no se guarda ningún dato personal.
+
+**2. Seguimiento (`workflows/02_seguimiento.json`).** Todos los días a las 8:00 revisa los negocios abiertos. Si uno lleva más de 3 días quieto en su etapa, le manda un recordatorio a la persona: máximo 2 y nunca dos el mismo día. Antes de enviar, vuelve a leer el negocio y anota el recordatorio en HubSpot. Así, si el flujo corre dos veces, el segundo no repite. También le manda al equipo un resumen, uno por día.
+
+**3. Reporte (`workflows/03_reporte.json`).** A las 8:30 cuenta cuántos negocios hay en cada etapa, cuántos llegaron a cada una, la conversión entre etapas y la mediana de días en cada etapa. Lo guarda en Airtable y arma un informe en HTML.
+
+```mermaid
+flowchart LR
+    F[Formulario] -->|POST| E[n8n 01 Entrada]
+    E --> V{¿Completa, autorizada y con cupo?}
+    V -->|sí| H[HubSpot: contacto y negocio]
+    H --> A[Airtable: Aspirantes]
+    A --> C[Correo de confirmación]
+    V -->|no| R[Airtable: Revision_manual]
+    S[n8n 02 Seguimiento, 8:00] --> Q[HubSpot: negocios quietos]
+    Q --> RC[Recordatorio, máximo 2]
+    S --> RE[Resumen diario al equipo]
+    P[n8n 03 Reporte, 8:30] --> I[Airtable: Indicadores e informe HTML]
+```
+
+## Capturas
+
+| | |
+|---|---|
+| ![Formulario vacío](docs/capturas/01_formulario_vacio.png) | ![Formulario con errores](docs/capturas/02_formulario_con_errores.png) |
+| Formulario: secciones numeradas, como una ficha de papel | Cada error aparece junto a su campo y en un resumen con enlaces |
+| ![Constancia](docs/capturas/03_confirmacion.png) | ![Correo de confirmación](docs/capturas/09_correo_confirmacion.png) |
+| La constancia que ve la persona al enviar | El correo que le llega (lo recibe un servidor de correo local) |
+| ![Informe del embudo](docs/capturas/08_informe.png) | ![Formulario en celular](docs/capturas/04_formulario_celular.png) |
+| El informe del embudo con los datos de la prueba | El formulario en un celular de 390 px |
+
+Los tres flujos en n8n (las imágenes van al doble de resolución; el flujo 01 es largo y sus nombres se leen abriendo la imagen):
+
+![Flujo 01 Entrada](docs/capturas/05_n8n_01_entrada.png)
+![Flujo 02 Seguimiento](docs/capturas/06_n8n_02_seguimiento.png)
+![Flujo 03 Reporte](docs/capturas/07_n8n_03_reporte.png)
+
+El mismo proceso dibujado en BPMN 2.0, antes y después de automatizarlo, está en [proceso/](proceso/README.md). Así queda el después:
+
+![Proceso de admisión después de automatizarlo (BPMN)](proceso/imagenes/admision_despues.png)
+
+## Cómo correrlo
+
+Necesitas **Node 24** y Git. No hay que instalar paquetes: el repo no tiene dependencias, y n8n lo baja `npx` en su caché, sin instalar nada global. Esa caché sí ocupa espacio: con la caché de npm vacía, la primera prueba completa dejó unos 3,4 GB (3.399 MB, medido en mi PC; en Windows la caché vive en `C:`).
+
+```bash
+git clone https://github.com/Dsergio909/embudo-admision-crm.git
+cd embudo-admision-crm
+npm test          # 45 pruebas, tarda unos segundos
+npm run e2e       # la prueba completa con n8n de verdad
+```
+
+Ojo con el tiempo: la primera vez `npx` descarga n8n 2.49.9 y, con la caché vacía, la prueba completa tardó unos 8 minutos en mi PC (n8n quedó listo a los 389 segundos). Después, `npm run e2e` tarda menos de 5 minutos (entre 3 y 4 en mis corridas).
+
+Para usar el formulario a mano:
+
+```bash
+npm run demo
+```
+
+Abre `http://127.0.0.1:5711/formulario/`. Los correos quedan en `correo/bandeja/` y el estado del CRM simulado se ve en `http://127.0.0.1:5710/__sim/estado`. `Ctrl+C` apaga todo.
+
+Puertos que usa: 5680 (n8n), 5700 (proceso interno de n8n), 5710 (simulador), 5711 (formulario) y 5725 (correo local). Si alguno está ocupado, el script avisa y no arranca.
+
+## Qué probé y cómo
+
+Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`, que los escriben las pruebas.
+
+**Las 60 solicitudes.** `datos/solicitudes_ficticias.csv` trae 60 filas en formato español (punto y coma y fechas dd/mm/aaaa, como sale de Excel) y una columna `esperado` con lo que debe pasar con cada una. La prueba las manda una por una por el webhook y revisa la respuesta, HubSpot, Airtable y la bandeja de correo:
+- 38 nuevas: 38 contactos, 38 negocios asociados, 38 filas en Airtable y 38 correos.
+- 16 a revisión: 3 sin cupo, 4 con correo malo, 4 con celular malo, 3 sin autorización, 1 sin ciudad y 1 sin nombres. Ninguna entró al CRM.
+- 6 duplicadas (el mismo correo con mayúsculas o espacios): no crearon nada.
+- Resultado: 60 de 60 como se esperaba.
+
+**Mandarlo todo otra vez.** Las 60 filas de nuevo: siguen 38 contactos, 38 negocios, 16 en revisión y 38 correos.
+
+**Dos envíos al mismo tiempo.** La misma solicitud dos veces a la vez deja 1 contacto y 1 negocio. La búsqueda de HubSpot tarda en ver lo nuevo, así que el simulador la atrasa 1 segundo a propósito. Lo que evita el duplicado no es la búsqueda: es que HubSpot no acepta dos contactos con el mismo correo ni dos negocios con la misma clave de solicitud.
+
+**Fallos de las API.** Metí 8 fallos: 4 por límite de velocidad (429), 3 errores del servidor (500) y 1 que no responde. Las 5 solicitudes de esa prueba entraron completas. Con un fallo que no se arregla solo, la solicitud quedó en `Revision_manual` como error técnico, y cuando HubSpot volvió, entró normal.
+
+**Seguimiento.** Moví 66 veces negocios de etapa con fechas fijas, como haría el equipo, y corrí el seguimiento 8 veces en 6 días distintos, dos de ellas repetidas el mismo día. Salieron 66 recordatorios para 33 negocios: máximo 2 por negocio, ninguno repetido el mismo día y el contador de HubSpot cuadra con los correos. La prueba calcula por su cuenta cuántos tocaban cada día, con otro código, y dieron iguales. Llegaron 6 resúmenes al equipo, uno por día.
+
+**Cuadre del informe.** `scripts/cuadre.mjs` recalcula los indicadores con otro código, directo del CRM. Comparé 46 cifras del informe y de Airtable contra ese recálculo: 0 diferencias. De Airtable solo comparo lo que Airtable guarda; si falta la fila de una etapa, cuenta como diferencia. Las cifras del informe (por ejemplo, 80,0 % de conversión a «Contactado») salen de movimientos inventados: sirven para probar el cálculo, no dicen nada de un instituto real.
+
+**Casos borde.** Después del informe, la prueba hace 4 cosas que antes se le escapaban: la misma persona en otra cohorte (queda un negocio y una fila de Airtable en cada una, y la primera no pierde su cupo), dos personas que piden el último cupo al mismo tiempo (entra una y la otra va a revisión), Airtable que falla justo después de crear el negocio (la solicitud queda en revisión y, al reenviarla, entra y le llega la confirmación) y un duplicado con otra ciudad (se actualiza en HubSpot y en Airtable). Resultado: 4 de 4 casos borde como se esperaba.
+
+**El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 32 de 32 controles como se esperaba.
+
+**Pruebas unitarias.** `npm test` corre 45 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. Quedaron configuradas para correr en GitHub Actions junto con las de `proceso/`; la prueba completa se lanza a mano allá porque baja n8n cada vez. Como el repo todavía no está subido, Actions no ha corrido nunca.
+
+## Cómo está armado
+
+| Carpeta | Qué tiene |
+|---|---|
+| `src/` | Las reglas: validar, normalizar, calificar, decidir recordatorios, calcular indicadores y las plantillas de correo |
+| `workflows/` | Los 3 flujos de n8n. Los genera `scripts/construir_flujos.mjs` copiando `src/` dentro de cada nodo de código |
+| `simulador/` | El simulador de HubSpot y Airtable, con [CONTRATO.md](simulador/CONTRATO.md): qué sale de la documentación oficial y qué está sin confirmar |
+| `formulario/`, `recursos/` | El formulario, su estilo y la fuente Public Sans (licencia OFL) |
+| `scripts/` | Preparar HubSpot y Airtable, la prueba completa, el cuadre, la demo y las capturas |
+| `datos/` | Las solicitudes ficticias con el resultado esperado |
+| `config/` | Etapas del embudo, días para recordar y cohortes con sus cupos |
+| `pruebas/` | Las pruebas de `npm test` |
+| `proceso/` | El proceso dibujado en BPMN 2.0, antes y después, con sus propias pruebas (`cd proceso`, `npm ci` y `npm test`) |
+| `revision/` | Un script para que un modelo local de Ollama revise el repo como segunda opinión |
+
+Algunas decisiones:
+- **Las reglas viven en `src/`, no dentro de n8n.** Así se prueban con `npm test` y los flujos se regeneran. Una prueba falla si alguien cambia un nodo a mano.
+- **El CRM es la fuente de verdad.** Airtable es una copia para el equipo y para los indicadores.
+- **Uso la versión 2026-09 de las API de HubSpot**, no la v3, porque HubSpot anunció que la v3 deja de tener soporte en septiembre de 2027.
+- **Si algo falla, la solicitud no se pierde:** queda en revisión con el motivo y la persona ve en pantalla que una persona la va a revisar. Si la vuelve a mandar y ya entra, le llega su confirmación.
+- **n8n atiende una solicitud a la vez** (`N8N_CONCURRENCY_PRODUCTION_LIMIT=1`). Airtable no tiene transacciones: sin eso, dos personas que piden el último cupo al mismo tiempo lo verían libre y entrarían las dos.
+- **En Airtable hay una fila por solicitud** (correo y cohorte), igual que el negocio en HubSpot. Si alguien se inscribe en dos cohortes, ocupa un cupo en cada una.
+
+## Lo que todavía no
+
+- **No lo he probado con cuentas reales.** Todo corre contra el simulador. Lo armé leyendo la documentación oficial, pero hay cosas que la documentación no dice y están marcadas como sin confirmar en [simulador/CONTRATO.md](simulador/CONTRATO.md). Por ejemplo, el nombre exacto de las propiedades con la fecha de entrada a cada etapa, o si el plan gratis de HubSpot deja crear una propiedad única.
+- **El webhook no tiene protección contra spam.** Cualquiera que conozca la dirección puede mandar solicitudes. Para publicarlo haría falta un captcha o un límite por dirección.
+- **La cola de revisión no se cierra sola.** Si una solicitud falló y luego entró bien, su fila en `Revision_manual` sigue como pendiente.
+- **Un correo que falla no se reintenta.** El recordatorio se anota en HubSpot antes de enviarlo, para no mandarlo dos veces si el flujo corre de nuevo. Si justo ese envío falla, el recordatorio cuenta como enviado sin haber llegado. Preferí eso a mandar de más, pero falta un aviso para ese caso. Con la confirmación pasa algo parecido: si el correo falla, la solicitud ya quedó en el CRM y la persona ve que quedó en revisión.
+- **El límite de Airtable no está simulado completo.** Airtable pide esperar 30 segundos después de un 429. El simulador no imita esa espera y los flujos reintentan 3 veces cada 2 segundos: con un 429 de verdad, la solicitud quedaría en revisión como error técnico. No se pierde, pero no entra sola.
+- **El recordatorio sale en cualquier etapa abierta,** también en «Solicitud recibida», aunque nadie del equipo haya escrito todavía. Y el máximo de 2 es por negocio, no por etapa.
+- **Solo lo he corrido en Windows.** GitHub Actions está configurado, pero el repo todavía no está subido, así que nunca ha corrido allá. El e2e en Linux está sin comprobar.
+- **Los diagramas BPMN no se han abierto en Bizagi ni en Camunda.** Se validaron con bpmnlint y con el esquema oficial de OMG.
+- **El seguimiento lee los negocios una vez al día.** No usa los avisos en tiempo real de HubSpot.
+- **n8n por npm ya no es la forma recomendada.** Al bajarlo, npm avisa que el paquete está marcado como obsoleto desde la versión 3, que solo recibe arreglos de seguridad y que se use la imagen oficial de Docker. Aquí uso la 2.49.9 por npx porque corre sin instalar nada.
+
+## Cómo explicarlo en 2 minutos
+
+> Quería armar un proceso de admisión de punta a punta, como el de cualquier instituto que recibe solicitudes por un formulario. Lo normal es que alguien las copie a un Excel, y ahí empiezan los problemas: repetidas, datos mal escritos y gente a la que nadie le respondió.
+>
+> Entonces lo automaticé con n8n. La solicitud entra por un webhook, se valida y se califica, y queda en HubSpot como contacto y como negocio en un pipeline de admisiones. Se copia a Airtable y a la persona le llega un correo con su número. Lo que no cuadra, por ejemplo una cohorte sin cupos o alguien que no autorizó sus datos, no se pierde: va a una cola de revisión con el motivo.
+>
+> Lo que más me importaba es que no se duplicara nada y que no se perdiera nada. Por eso lo probé contra un simulador de HubSpot y Airtable que armé con la documentación oficial: mandé 60 solicitudes con el resultado esperado de cada una, las mandé dos veces, mandé la misma al tiempo y metí fallos de las API. Las 60 quedaron bien.
+>
+> Después vienen dos flujos diarios: uno manda recordatorios a quien lleva más de 3 días quieto, máximo dos, y otro calcula la conversión entre etapas. Cada cifra de ese informe la recalculo con otro código y tienen que dar igual. Lo que falta es probarlo con cuentas reales. Lo que hay que revisar ese día está anotado en el contrato del simulador.
+
+## Sobre cómo lo hice
+
+El código lo escribió Claude (IA) conmigo. Yo definí el proceso, las reglas y qué se tenía que probar, y revisé los resultados y las capturas. Las pruebas están para que nada de esto dependa de creerme.
+
+## Licencia
+
+Código: [MIT](LICENSE). La fuente Public Sans va con su propia licencia: [recursos/fuentes/OFL.txt](recursos/fuentes/OFL.txt).

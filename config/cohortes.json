@@ -1,0 +1,9 @@
+{
+  "_nota": "Cohortes FICTICIAS del Instituto Alcaraván (instituto inventado). preparar_airtable.mjs las carga en la tabla Cohortes.",
+  "cohortes": [
+    { "codigo": "INC-2027-01", "curso": "Incoterms 2020 en la práctica", "inicio": "2027-02-08", "cupos": 25 },
+    { "codigo": "ADU-2027-01", "curso": "Trámite aduanero de importación", "inicio": "2027-02-15", "cupos": 25 },
+    { "codigo": "LOG-2027-01", "curso": "Logística y fletes internacionales", "inicio": "2027-03-01", "cupos": 20 },
+    { "codigo": "EXP-2027-01", "curso": "Primeros pasos para exportar", "inicio": "2027-03-08", "cupos": 2 }
+  ]
+}

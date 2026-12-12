@@ -1,0 +1,651 @@
+{
+  "id": "EmbudoSeguimient",
+  "name": "02 Seguimiento de negocios quietos",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "1227a662-5142-465b-ac49-be5cd3de0440",
+      "name": "Todos los días 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "seguimiento",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "bf75b0d4-2457-4970-aa00-0b424bb442c6",
+      "name": "Correr a mano o en prueba",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "9397eb9b-79db-48e0-aad1-bf0decb9e2bd"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/seguimiento.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Reglas del seguimiento (flujo 02) y de los indicadores (flujo 03).\n// Igual que reglas.js: sin require, porque se copia dentro de los nodos Code de n8n.\n\nconst ZONA_BOGOTA_HORAS = -5; // Colombia no cambia de hora en el año.\n\n// '2027-01-20T15:00:00.000Z' -> '2027-01-20' (día en Bogotá). Acepta también 'AAAA-MM-DD'.\nfunction diaBogota(valor) {\n  if (!valor) return null;\n  const texto = String(valor);\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(texto)) return texto;\n  const ms = Date.parse(texto);\n  if (Number.isNaN(ms)) return null;\n  return new Date(ms + ZONA_BOGOTA_HORAS * 3600 * 1000).toISOString().slice(0, 10);\n}\n\nfunction diasEntre(desde, hasta) {\n  const a = Date.parse(desde + 'T00:00:00Z');\n  const b = Date.parse(hasta + 'T00:00:00Z');\n  return Math.round((b - a) / 86400000);\n}\n\nfunction hoyBogota(ahoraMs) {\n  return diaBogota(new Date(ahoraMs).toISOString());\n}\n\nfunction propiedadEntrada(hubspotId) {\n  return 'hs_v2_date_entered_' + hubspotId;\n}\n\nfunction propiedadSalida(hubspotId) {\n  return 'hs_v2_date_exited_' + hubspotId;\n}\n\nfunction etapaPorHubspotId(etapas, hubspotId) {\n  return etapas.find((e) => e.hubspot_id === hubspotId) || null;\n}\n\n// Un negocio pide recordatorio si lleva más de N días quieto desde lo último que pasó\n// (entró a la etapa o se le mandó el último recordatorio) y no ha recibido el máximo.\n// Así, correrlo dos veces el mismo día no repite nada: el segundo cálculo da 0 días.\nfunction evaluarNegocio(negocio, hoy, config) {\n  const p = negocio.properties || {};\n  const etapa = etapaPorHubspotId(config.etapas, p.dealstage);\n  if (!etapa || !etapa.abierta) return { recordar: false, motivo: 'etapa_cerrada' };\n  const entrada = diaBogota(p[propiedadEntrada(p.dealstage)]) || diaBogota(p.createdate);\n  if (!entrada) return { recordar: false, motivo: 'sin_fecha_de_entrada' };\n  const enviados = Number(p.recordatorios_enviados || 0);\n  const ultimo = diaBogota(p.ultimo_recordatorio);\n  const base = ultimo && ultimo > entrada ? ultimo : entrada;\n  const diasQuieto = diasEntre(entrada, hoy);\n  const diasDesdeBase = diasEntre(base, hoy);\n  const resumen = { id: negocio.id, etapa: etapa.nombre, dias_quieto: diasQuieto, enviados };\n  if (ultimo === hoy) return { ...resumen, recordar: false, motivo: 'ya_se_envio_hoy' };\n  if (enviados >= config.maximo_recordatorios) return { ...resumen, recordar: false, motivo: 'maximo_alcanzado' };\n  if (diasDesdeBase <= config.dias_quieto_para_recordar) return { ...resumen, recordar: false, motivo: 'aun_no' };\n  return { ...resumen, recordar: true, motivo: 'quieto', numero: enviados + 1 };\n}\n\n// clave_solicitud = 'correo|COHORTE'. De ahí sale el correo del aspirante.\nfunction correoDeClave(clave) {\n  const texto = String(clave || '');\n  const i = texto.lastIndexOf('|');\n  return i > 0 ? texto.slice(0, i) : null;\n}\n\nfunction mediana(valores) {\n  if (!valores.length) return null;\n  const orden = [...valores].sort((a, b) => a - b);\n  const medio = Math.floor(orden.length / 2);\n  return orden.length % 2 ? orden[medio] : (orden[medio - 1] + orden[medio]) / 2;\n}\n\nfunction redondear(valor, decimales) {\n  if (valor === null || valor === undefined) return null;\n  const f = Math.pow(10, decimales);\n  return Math.round(valor * f) / f;\n}\n\n// Indicadores del embudo a partir de los negocios de HubSpot.\n// - conteo: negocios que hoy están en la etapa.\n// - llegaron: negocios que entraron a la etapa o a una posterior del embudo.\n// - conversion: llegaron a esta etapa / llegaron a la anterior.\n// - mediana_dias: días entre entrar y salir de la etapa, solo de los que ya salieron.\nfunction calcularIndicadores(negocios, etapas, fecha) {\n  const embudo = etapas.filter((e) => e.embudo);\n  const filas = etapas.map((etapa) => {\n    const conteo = negocios.filter((n) => n.properties.dealstage === etapa.hubspot_id).length;\n    const duraciones = [];\n    for (const n of negocios) {\n      const entro = n.properties[propiedadEntrada(etapa.hubspot_id)];\n      const salio = n.properties[propiedadSalida(etapa.hubspot_id)];\n      if (entro && salio) duraciones.push((Date.parse(salio) - Date.parse(entro)) / 86400000);\n    }\n    return {\n      clave: etapa.clave,\n      nombre: etapa.nombre,\n      embudo: Boolean(etapa.embudo),\n      conteo,\n      llegaron: null,\n      conversion: null,\n      mediana_dias: redondear(mediana(duraciones), 1),\n      salieron: duraciones.length,\n    };\n  });\n  embudo.forEach((etapa, i) => {\n    const posteriores = embudo.slice(i).map((e) => e.hubspot_id);\n    const llegaron = negocios.filter((n) =>\n      posteriores.some((id) => n.properties[propiedadEntrada(id)] || n.properties.dealstage === id)\n    ).length;\n    const fila = filas.find((f) => f.clave === etapa.clave);\n    fila.llegaron = llegaron;\n    if (i > 0) {\n      const anterior = filas.find((f) => f.clave === embudo[i - 1].clave);\n      fila.conversion = anterior.llegaron ? redondear(llegaron / anterior.llegaron, 3) : null;\n    }\n  });\n  return { fecha, total_negocios: negocios.length, etapas: filas };\n}\n// ---- fin de src/seguimiento.js ----\n\n// ---- código del nodo ----\nconst entrada = $input.first().json;\n// En la demo y en las pruebas el horario no corre (usaría la fecha real): solo se corre a mano.\nif (!entrada.body && $env.EMBUDO_HORARIO_APAGADO === 'true') return [];\nconst pedida = entrada.body && entrada.body.hoy;\nif (pedida && !/^\\d{4}-\\d{2}-\\d{2}$/.test(pedida)) throw new Error('hoy debe venir como AAAA-MM-DD');\nconst hoy = pedida || hoyBogota(Date.now());\nconst abiertas = CONFIG.etapas.filter((e) => e.abierta).map((e) => e.hubspot_id);\nreturn [{ json: { hoy, busqueda: {\n  filterGroups: [{ filters: [{ propertyName: 'dealstage', operator: 'IN', values: abiertas }] }],\n  properties: [\"dealname\",\"dealstage\",\"pipeline\",\"createdate\",\"clave_solicitud\",\"recordatorios_enviados\",\"ultimo_recordatorio\",\"hs_v2_date_entered_solicitud_recibida\",\"hs_v2_date_entered_contactado\",\"hs_v2_date_entered_pago_pendiente\"],\n  limit: 20,\n} } }];\n"
+      },
+      "id": "b2c103c8-fde3-408d-ad9a-212f11b9ee6b",
+      "name": "Fecha de corte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/deals/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000,
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "body",
+                    "name": "after",
+                    "value": "={{ $response.body.paging.next.after }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.paging }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({}, $json.busqueda, { filterGroups: [{ filters: $json.busqueda.filterGroups[0].filters.concat([{ propertyName: 'pipeline', operator: 'EQ', value: $env.HUBSPOT_PIPELINE_ID }]) }] })) }}"
+      },
+      "id": "8992100c-947d-4898-a60a-4745349e1ed4",
+      "name": "HubSpot: negocios abiertos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/seguimiento.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Reglas del seguimiento (flujo 02) y de los indicadores (flujo 03).\n// Igual que reglas.js: sin require, porque se copia dentro de los nodos Code de n8n.\n\nconst ZONA_BOGOTA_HORAS = -5; // Colombia no cambia de hora en el año.\n\n// '2027-01-20T15:00:00.000Z' -> '2027-01-20' (día en Bogotá). Acepta también 'AAAA-MM-DD'.\nfunction diaBogota(valor) {\n  if (!valor) return null;\n  const texto = String(valor);\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(texto)) return texto;\n  const ms = Date.parse(texto);\n  if (Number.isNaN(ms)) return null;\n  return new Date(ms + ZONA_BOGOTA_HORAS * 3600 * 1000).toISOString().slice(0, 10);\n}\n\nfunction diasEntre(desde, hasta) {\n  const a = Date.parse(desde + 'T00:00:00Z');\n  const b = Date.parse(hasta + 'T00:00:00Z');\n  return Math.round((b - a) / 86400000);\n}\n\nfunction hoyBogota(ahoraMs) {\n  return diaBogota(new Date(ahoraMs).toISOString());\n}\n\nfunction propiedadEntrada(hubspotId) {\n  return 'hs_v2_date_entered_' + hubspotId;\n}\n\nfunction propiedadSalida(hubspotId) {\n  return 'hs_v2_date_exited_' + hubspotId;\n}\n\nfunction etapaPorHubspotId(etapas, hubspotId) {\n  return etapas.find((e) => e.hubspot_id === hubspotId) || null;\n}\n\n// Un negocio pide recordatorio si lleva más de N días quieto desde lo último que pasó\n// (entró a la etapa o se le mandó el último recordatorio) y no ha recibido el máximo.\n// Así, correrlo dos veces el mismo día no repite nada: el segundo cálculo da 0 días.\nfunction evaluarNegocio(negocio, hoy, config) {\n  const p = negocio.properties || {};\n  const etapa = etapaPorHubspotId(config.etapas, p.dealstage);\n  if (!etapa || !etapa.abierta) return { recordar: false, motivo: 'etapa_cerrada' };\n  const entrada = diaBogota(p[propiedadEntrada(p.dealstage)]) || diaBogota(p.createdate);\n  if (!entrada) return { recordar: false, motivo: 'sin_fecha_de_entrada' };\n  const enviados = Number(p.recordatorios_enviados || 0);\n  const ultimo = diaBogota(p.ultimo_recordatorio);\n  const base = ultimo && ultimo > entrada ? ultimo : entrada;\n  const diasQuieto = diasEntre(entrada, hoy);\n  const diasDesdeBase = diasEntre(base, hoy);\n  const resumen = { id: negocio.id, etapa: etapa.nombre, dias_quieto: diasQuieto, enviados };\n  if (ultimo === hoy) return { ...resumen, recordar: false, motivo: 'ya_se_envio_hoy' };\n  if (enviados >= config.maximo_recordatorios) return { ...resumen, recordar: false, motivo: 'maximo_alcanzado' };\n  if (diasDesdeBase <= config.dias_quieto_para_recordar) return { ...resumen, recordar: false, motivo: 'aun_no' };\n  return { ...resumen, recordar: true, motivo: 'quieto', numero: enviados + 1 };\n}\n\n// clave_solicitud = 'correo|COHORTE'. De ahí sale el correo del aspirante.\nfunction correoDeClave(clave) {\n  const texto = String(clave || '');\n  const i = texto.lastIndexOf('|');\n  return i > 0 ? texto.slice(0, i) : null;\n}\n\nfunction mediana(valores) {\n  if (!valores.length) return null;\n  const orden = [...valores].sort((a, b) => a - b);\n  const medio = Math.floor(orden.length / 2);\n  return orden.length % 2 ? orden[medio] : (orden[medio - 1] + orden[medio]) / 2;\n}\n\nfunction redondear(valor, decimales) {\n  if (valor === null || valor === undefined) return null;\n  const f = Math.pow(10, decimales);\n  return Math.round(valor * f) / f;\n}\n\n// Indicadores del embudo a partir de los negocios de HubSpot.\n// - conteo: negocios que hoy están en la etapa.\n// - llegaron: negocios que entraron a la etapa o a una posterior del embudo.\n// - conversion: llegaron a esta etapa / llegaron a la anterior.\n// - mediana_dias: días entre entrar y salir de la etapa, solo de los que ya salieron.\nfunction calcularIndicadores(negocios, etapas, fecha) {\n  const embudo = etapas.filter((e) => e.embudo);\n  const filas = etapas.map((etapa) => {\n    const conteo = negocios.filter((n) => n.properties.dealstage === etapa.hubspot_id).length;\n    const duraciones = [];\n    for (const n of negocios) {\n      const entro = n.properties[propiedadEntrada(etapa.hubspot_id)];\n      const salio = n.properties[propiedadSalida(etapa.hubspot_id)];\n      if (entro && salio) duraciones.push((Date.parse(salio) - Date.parse(entro)) / 86400000);\n    }\n    return {\n      clave: etapa.clave,\n      nombre: etapa.nombre,\n      embudo: Boolean(etapa.embudo),\n      conteo,\n      llegaron: null,\n      conversion: null,\n      mediana_dias: redondear(mediana(duraciones), 1),\n      salieron: duraciones.length,\n    };\n  });\n  embudo.forEach((etapa, i) => {\n    const posteriores = embudo.slice(i).map((e) => e.hubspot_id);\n    const llegaron = negocios.filter((n) =>\n      posteriores.some((id) => n.properties[propiedadEntrada(id)] || n.properties.dealstage === id)\n    ).length;\n    const fila = filas.find((f) => f.clave === etapa.clave);\n    fila.llegaron = llegaron;\n    if (i > 0) {\n      const anterior = filas.find((f) => f.clave === embudo[i - 1].clave);\n      fila.conversion = anterior.llegaron ? redondear(llegaron / anterior.llegaron, 3) : null;\n    }\n  });\n  return { fecha, total_negocios: negocios.length, etapas: filas };\n}\n// ---- fin de src/seguimiento.js ----\n\n// ---- código del nodo ----\nconst hoy = $('Fecha de corte').first().json.hoy;\nconst negocios = $input.all().flatMap((i) => i.json.results || []);\nconst salida = negocios.map((n) => ({ json: { ...evaluarNegocio(n, hoy, CONFIG), hoy } }));\nreturn salida.length ? salida : [{ json: { vacio: true, hoy } }];\n"
+      },
+      "id": "18d5bbe1-1221-49cf-a812-d6baebc2ec71",
+      "name": "Elegir recordatorios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cb0b3db5-95d3-4c2b-aabe-e636e556c1db",
+              "leftValue": "={{ $json.recordar === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "63505141-f8f6-461b-a671-1c3a39bb0c4d",
+      "name": "¿Toca recordar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/deals/{{ $json.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "properties",
+              "value": "dealname,dealstage,pipeline,createdate,clave_solicitud,recordatorios_enviados,ultimo_recordatorio,hs_v2_date_entered_solicitud_recibida,hs_v2_date_entered_contactado,hs_v2_date_entered_pago_pendiente"
+            }
+          ]
+        }
+      },
+      "id": "533a9537-e7e1-4ff1-a788-59a1e1d62e20",
+      "name": "HubSpot: releer negocio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/seguimiento.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Reglas del seguimiento (flujo 02) y de los indicadores (flujo 03).\n// Igual que reglas.js: sin require, porque se copia dentro de los nodos Code de n8n.\n\nconst ZONA_BOGOTA_HORAS = -5; // Colombia no cambia de hora en el año.\n\n// '2027-01-20T15:00:00.000Z' -> '2027-01-20' (día en Bogotá). Acepta también 'AAAA-MM-DD'.\nfunction diaBogota(valor) {\n  if (!valor) return null;\n  const texto = String(valor);\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(texto)) return texto;\n  const ms = Date.parse(texto);\n  if (Number.isNaN(ms)) return null;\n  return new Date(ms + ZONA_BOGOTA_HORAS * 3600 * 1000).toISOString().slice(0, 10);\n}\n\nfunction diasEntre(desde, hasta) {\n  const a = Date.parse(desde + 'T00:00:00Z');\n  const b = Date.parse(hasta + 'T00:00:00Z');\n  return Math.round((b - a) / 86400000);\n}\n\nfunction hoyBogota(ahoraMs) {\n  return diaBogota(new Date(ahoraMs).toISOString());\n}\n\nfunction propiedadEntrada(hubspotId) {\n  return 'hs_v2_date_entered_' + hubspotId;\n}\n\nfunction propiedadSalida(hubspotId) {\n  return 'hs_v2_date_exited_' + hubspotId;\n}\n\nfunction etapaPorHubspotId(etapas, hubspotId) {\n  return etapas.find((e) => e.hubspot_id === hubspotId) || null;\n}\n\n// Un negocio pide recordatorio si lleva más de N días quieto desde lo último que pasó\n// (entró a la etapa o se le mandó el último recordatorio) y no ha recibido el máximo.\n// Así, correrlo dos veces el mismo día no repite nada: el segundo cálculo da 0 días.\nfunction evaluarNegocio(negocio, hoy, config) {\n  const p = negocio.properties || {};\n  const etapa = etapaPorHubspotId(config.etapas, p.dealstage);\n  if (!etapa || !etapa.abierta) return { recordar: false, motivo: 'etapa_cerrada' };\n  const entrada = diaBogota(p[propiedadEntrada(p.dealstage)]) || diaBogota(p.createdate);\n  if (!entrada) return { recordar: false, motivo: 'sin_fecha_de_entrada' };\n  const enviados = Number(p.recordatorios_enviados || 0);\n  const ultimo = diaBogota(p.ultimo_recordatorio);\n  const base = ultimo && ultimo > entrada ? ultimo : entrada;\n  const diasQuieto = diasEntre(entrada, hoy);\n  const diasDesdeBase = diasEntre(base, hoy);\n  const resumen = { id: negocio.id, etapa: etapa.nombre, dias_quieto: diasQuieto, enviados };\n  if (ultimo === hoy) return { ...resumen, recordar: false, motivo: 'ya_se_envio_hoy' };\n  if (enviados >= config.maximo_recordatorios) return { ...resumen, recordar: false, motivo: 'maximo_alcanzado' };\n  if (diasDesdeBase <= config.dias_quieto_para_recordar) return { ...resumen, recordar: false, motivo: 'aun_no' };\n  return { ...resumen, recordar: true, motivo: 'quieto', numero: enviados + 1 };\n}\n\n// clave_solicitud = 'correo|COHORTE'. De ahí sale el correo del aspirante.\nfunction correoDeClave(clave) {\n  const texto = String(clave || '');\n  const i = texto.lastIndexOf('|');\n  return i > 0 ? texto.slice(0, i) : null;\n}\n\nfunction mediana(valores) {\n  if (!valores.length) return null;\n  const orden = [...valores].sort((a, b) => a - b);\n  const medio = Math.floor(orden.length / 2);\n  return orden.length % 2 ? orden[medio] : (orden[medio - 1] + orden[medio]) / 2;\n}\n\nfunction redondear(valor, decimales) {\n  if (valor === null || valor === undefined) return null;\n  const f = Math.pow(10, decimales);\n  return Math.round(valor * f) / f;\n}\n\n// Indicadores del embudo a partir de los negocios de HubSpot.\n// - conteo: negocios que hoy están en la etapa.\n// - llegaron: negocios que entraron a la etapa o a una posterior del embudo.\n// - conversion: llegaron a esta etapa / llegaron a la anterior.\n// - mediana_dias: días entre entrar y salir de la etapa, solo de los que ya salieron.\nfunction calcularIndicadores(negocios, etapas, fecha) {\n  const embudo = etapas.filter((e) => e.embudo);\n  const filas = etapas.map((etapa) => {\n    const conteo = negocios.filter((n) => n.properties.dealstage === etapa.hubspot_id).length;\n    const duraciones = [];\n    for (const n of negocios) {\n      const entro = n.properties[propiedadEntrada(etapa.hubspot_id)];\n      const salio = n.properties[propiedadSalida(etapa.hubspot_id)];\n      if (entro && salio) duraciones.push((Date.parse(salio) - Date.parse(entro)) / 86400000);\n    }\n    return {\n      clave: etapa.clave,\n      nombre: etapa.nombre,\n      embudo: Boolean(etapa.embudo),\n      conteo,\n      llegaron: null,\n      conversion: null,\n      mediana_dias: redondear(mediana(duraciones), 1),\n      salieron: duraciones.length,\n    };\n  });\n  embudo.forEach((etapa, i) => {\n    const posteriores = embudo.slice(i).map((e) => e.hubspot_id);\n    const llegaron = negocios.filter((n) =>\n      posteriores.some((id) => n.properties[propiedadEntrada(id)] || n.properties.dealstage === id)\n    ).length;\n    const fila = filas.find((f) => f.clave === etapa.clave);\n    fila.llegaron = llegaron;\n    if (i > 0) {\n      const anterior = filas.find((f) => f.clave === embudo[i - 1].clave);\n      fila.conversion = anterior.llegaron ? redondear(llegaron / anterior.llegaron, 3) : null;\n    }\n  });\n  return { fecha, total_negocios: negocios.length, etapas: filas };\n}\n// ---- fin de src/seguimiento.js ----\n\n// ---- código del nodo ----\nconst hoy = $('Fecha de corte').first().json.hoy;\nconst salida = [];\nfor (const item of $input.all()) {\n  const negocio = item.json;\n  const ev = evaluarNegocio(negocio, hoy, CONFIG);\n  const correo = correoDeClave(negocio.properties.clave_solicitud);\n  if (!ev.recordar || !correo) continue;\n  const [nombre, cohorte] = String(negocio.properties.dealname || '').split(' · ');\n  salida.push({ json: {\n    id: negocio.id, numero: ev.numero, dias: ev.dias_quieto, etapa: ev.etapa, hoy, nombre, cohorte, correo,\n    cuerpo: { properties: { recordatorios_enviados: String(ev.numero), ultimo_recordatorio: hoy } },\n  } });\n}\nreturn salida;\n"
+      },
+      "id": "7da1ac25-a256-490a-afcc-5fe636636bbf",
+      "name": "Confirmar y reservar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/deals/{{ $json.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}"
+      },
+      "id": "6d6859a7-4959-4027-acfc-93c2f1bf9d2a",
+      "name": "HubSpot: anotar recordatorio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/plantillas.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Plantillas de los correos y del informe. Texto plano + HTML sobrio.\n// Se copian dentro de los nodos Code de n8n igual que reglas.js.\n\nconst INSTITUTO = 'Instituto Alcaraván';\nconst PIE = 'Instituto ficticio creado para una demostración. Todos los datos son inventados.';\nconst TINTA = '#1b1b1b';\nconst ACENTO = '#0b5a6b';\nconst BORDE = '#c9c9c9';\n\nfunction escaparHtml(valor) {\n  return String(valor === undefined || valor === null ? '' : valor)\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;');\n}\n\n// 2027-01-25 -> 25/01/2027 (como se escriben las fechas en Colombia). Si no es una fecha, la deja igual.\nfunction formatoFecha(valor) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(String(valor || ''));\n  return m ? m[3] + '/' + m[2] + '/' + m[1] : String(valor || '');\n}\n\nfunction marcoCorreo(titulo, filasHtml) {\n  return (\n    '<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>' + escaparHtml(titulo) + '</title></head>' +\n    '<body style=\"margin:0;padding:24px;background:#ffffff;color:' + TINTA + ';font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5\">' +\n    '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:600px;border:1px solid ' + BORDE + ';border-collapse:collapse\">' +\n    '<tr><td style=\"padding:14px 20px;border-bottom:2px solid ' + ACENTO + ';font-size:13px;letter-spacing:0.04em;text-transform:uppercase\">' + INSTITUTO + ' · Admisiones</td></tr>' +\n    '<tr><td style=\"padding:20px\">' + filasHtml + '</td></tr>' +\n    '<tr><td style=\"padding:12px 20px;border-top:1px solid ' + BORDE + ';font-size:12px;color:#4a4a4a\">' + PIE + '</td></tr>' +\n    '</table></body></html>'\n  );\n}\n\nfunction tablaDatos(pares) {\n  return (\n    '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;margin:12px 0;width:100%\">' +\n    pares\n      .map(\n        ([k, v]) =>\n          '<tr><td style=\"padding:6px 10px;border:1px solid ' + BORDE + ';width:40%;font-size:13px\">' + escaparHtml(k) +\n          '</td><td style=\"padding:6px 10px;border:1px solid ' + BORDE + '\">' + escaparHtml(v) + '</td></tr>'\n      )\n      .join('') +\n    '</table>'\n  );\n}\n\nfunction correoConfirmacion(d) {\n  const asunto = 'Recibimos tu solicitud para ' + d.cohorte + ' (' + INSTITUTO + ')';\n  const pares = [\n    ['Número de solicitud', d.negocio_id],\n    ['Curso', d.curso],\n    ['Cohorte', d.cohorte],\n    ['Inicio', formatoFecha(d.inicio)],\n  ];\n  const texto = [\n    'Hola, ' + d.nombres + ':',\n    '',\n    'Recibimos tu solicitud de admisión. Estos son los datos:',\n    ...pares.map(([k, v]) => '- ' + k + ': ' + v),\n    '',\n    'En los próximos días te escribimos para contarte el siguiente paso.',\n    'Si no hiciste esta solicitud, responde este correo y la borramos.',\n    '',\n    INSTITUTO + ' · Admisiones',\n    PIE,\n  ].join('\\n');\n  const html = marcoCorreo(\n    asunto,\n    '<p style=\"margin:0 0 12px\">Hola, ' + escaparHtml(d.nombres) + ':</p>' +\n      '<p style=\"margin:0 0 12px\">Recibimos tu solicitud de admisión. Estos son los datos:</p>' +\n      tablaDatos(pares) +\n      '<p style=\"margin:12px 0 0\">En los próximos días te escribimos para contarte el siguiente paso. Si no hiciste esta solicitud, responde este correo y la borramos.</p>'\n  );\n  return { asunto, texto, html };\n}\n\nfunction correoRecordatorio(d) {\n  const asunto = 'Tu solicitud ' + d.negocio_id + ' sigue abierta (' + INSTITUTO + ')';\n  const texto = [\n    'Hola, ' + d.nombres + ':',\n    '',\n    'Tu solicitud para ' + d.cohorte + ' está en la etapa «' + d.etapa + '» desde hace ' + d.dias + ' días.',\n    'Si todavía te interesa, responde este correo y seguimos. Si ya no, también nos sirve saberlo.',\n    '',\n    'Este es el recordatorio ' + d.numero + ' de ' + d.maximo + '. No te escribiremos más de ' + d.maximo + ' veces.',\n    '',\n    INSTITUTO + ' · Admisiones',\n    PIE,\n  ].join('\\n');\n  const html = marcoCorreo(\n    asunto,\n    '<p style=\"margin:0 0 12px\">Hola, ' + escaparHtml(d.nombres) + ':</p>' +\n      '<p style=\"margin:0 0 12px\">Tu solicitud para <strong>' + escaparHtml(d.cohorte) + '</strong> está en la etapa «' +\n      escaparHtml(d.etapa) + '» desde hace ' + escaparHtml(d.dias) + ' días.</p>' +\n      '<p style=\"margin:0 0 12px\">Si todavía te interesa, responde este correo y seguimos. Si ya no, también nos sirve saberlo.</p>' +\n      '<p style=\"margin:0;font-size:13px\">Recordatorio ' + escaparHtml(d.numero) + ' de ' + escaparHtml(d.maximo) + '. No te escribiremos más de ' + escaparHtml(d.maximo) + ' veces.</p>'\n  );\n  return { asunto, texto, html };\n}\n\nfunction correoResumenEquipo(d) {\n  const asunto = 'Resumen de admisiones del ' + formatoFecha(d.fecha) + ': ' + d.quietos.length + ' negocios quietos';\n  const lineas = d.quietos.map(\n    (q) => q.id + ' · ' + q.etapa + ' · ' + q.dias_quieto + ' días · recordatorios: ' + q.enviados_despues + (q.enviado_hoy ? ' (uno enviado hoy)' : '')\n  );\n  const texto = [\n    'Resumen del ' + formatoFecha(d.fecha) + '.',\n    '',\n    'Recordatorios enviados hoy: ' + d.enviados_hoy,\n    'Negocios quietos más de ' + d.dias + ' días: ' + d.quietos.length,\n    ...lineas.map((l) => '- ' + l),\n    '',\n    'Los que ya recibieron ' + d.maximo + ' recordatorios necesitan una llamada.',\n    PIE,\n  ].join('\\n');\n  const filas = d.quietos\n    .map(\n      (q) =>\n        '<tr><td style=\"padding:6px 8px;border:1px solid ' + BORDE + '\">' + escaparHtml(q.id) + '</td>' +\n        '<td style=\"padding:6px 8px;border:1px solid ' + BORDE + '\">' + escaparHtml(q.etapa) + '</td>' +\n        '<td style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">' + escaparHtml(q.dias_quieto) + '</td>' +\n        '<td style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">' + escaparHtml(q.enviados_despues) + '</td></tr>'\n    )\n    .join('');\n  const html = marcoCorreo(\n    asunto,\n    '<p style=\"margin:0 0 12px\">Resumen del ' + escaparHtml(formatoFecha(d.fecha)) + '. Recordatorios enviados hoy: <strong>' + escaparHtml(d.enviados_hoy) + '</strong>.</p>' +\n      '<table cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%;font-size:13px\">' +\n      '<tr><th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:left\">Negocio</th><th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:left\">Etapa</th>' +\n      '<th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">Días quieto</th><th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">Recordatorios</th></tr>' +\n      filas + '</table>' +\n      '<p style=\"margin:12px 0 0\">Los que ya recibieron ' + escaparHtml(d.maximo) + ' recordatorios necesitan una llamada.</p>'\n  );\n  return { asunto, texto, html };\n}\n\nfunction formatoPorcentaje(valor) {\n  if (valor === null || valor === undefined) return 'sin dato';\n  return (Math.round(valor * 1000) / 10).toFixed(1).replace('.', ',') + ' %';\n}\n\nfunction formatoDias(valor) {\n  if (valor === null || valor === undefined) return 'sin dato';\n  return String(valor).replace('.', ',');\n}\n\n// Informe HTML estático del embudo. Las fuentes se cargan desde ../recursos/fuentes.\nfunction informeHtml(ind) {\n  const filas = ind.etapas\n    .map((e, i) => {\n      const barra = ind.total_negocios ? Math.round((e.llegaron || 0) / ind.total_negocios * 100) : 0;\n      return (\n        '<tr>' +\n        '<td class=\"num\">' + (i + 1) + '</td>' +\n        '<td>' + escaparHtml(e.nombre) + (e.embudo ? '' : ' <span class=\"nota\">(fuera del embudo)</span>') + '</td>' +\n        '<td class=\"cifra\">' + e.conteo + '</td>' +\n        '<td class=\"cifra\">' + (e.embudo ? e.llegaron : 'sin dato') + '</td>' +\n        '<td class=\"barra-celda\">' + (e.embudo ? '<span class=\"barra\" style=\"width:' + barra + '%\"></span>' : '') + '</td>' +\n        '<td class=\"cifra\">' + (e.embudo && i > 0 ? formatoPorcentaje(e.conversion) : 'sin dato') + '</td>' +\n        '<td class=\"cifra\">' + formatoDias(e.mediana_dias) + (e.salieron ? ' <span class=\"nota\">(n=' + e.salieron + ')</span>' : '') + '</td>' +\n        '</tr>'\n      );\n    })\n    .join('');\n  return (\n    '<!DOCTYPE html>\\n<html lang=\"es\">\\n<head>\\n<meta charset=\"utf-8\">\\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\\n' +\n    '<title>Informe del embudo de admisión · ' + escaparHtml(formatoFecha(ind.fecha)) + '</title>\\n' +\n    '<link rel=\"stylesheet\" href=\"../recursos/ficha.css\">\\n</head>\\n<body>\\n<main class=\"hoja\">\\n' +\n    '<header class=\"encabezado\"><div><p class=\"entidad\">' + INSTITUTO + ' · Admisiones</p>' +\n    '<h1>Informe del embudo de admisión</h1></div>' +\n    '<p class=\"meta\">Corte: ' + escaparHtml(formatoFecha(ind.fecha)) + ' · Negocios en el pipeline: ' + ind.total_negocios + ' · Fuente: HubSpot (en esta demo, el simulador con fechas simuladas)</p></header>\\n' +\n    '<section><h2><span class=\"n\">1</span> Negocios por etapa</h2>\\n' +\n    '<div class=\"tabla-envoltura\"><table class=\"tabla\">\\n<thead><tr><th class=\"num\">#</th><th>Etapa</th><th class=\"cifra\">Hoy en la etapa</th><th class=\"cifra\">Llegaron</th><th>Proporción del total</th><th class=\"cifra\">Conversión desde la anterior</th><th class=\"cifra\">Mediana de días en la etapa</th></tr></thead>\\n' +\n    '<tbody>' + filas + '</tbody></table></div></section>\\n' +\n    '<section><h2><span class=\"n\">2</span> Cómo se calcula</h2><ul class=\"definiciones\">' +\n    '<li><strong>Hoy en la etapa:</strong> negocios cuya etapa actual es esa.</li>' +\n    '<li><strong>Llegaron:</strong> negocios que entraron a esa etapa o a una posterior del embudo.</li>' +\n    '<li><strong>Conversión:</strong> llegaron a la etapa ÷ llegaron a la etapa anterior.</li>' +\n    '<li><strong>Mediana de días:</strong> días entre entrar y salir de la etapa, solo de los negocios que ya salieron (n).</li>' +\n    '</ul><p class=\"nota\">Cada cifra de esta página se recalcula aparte con <code>scripts/cuadre.mjs</code> y debe dar igual.</p></section>\\n' +\n    '<footer class=\"pie\">' + PIE + '</footer>\\n</main>\\n</body>\\n</html>\\n'\n  );\n}\n// ---- fin de src/plantillas.js ----\n\n// ---- código del nodo ----\nconst reservados = $('Confirmar y reservar').all();\nreturn $input.all().map((item, i) => {\n  const r = reservados[i].json;\n  const c = correoRecordatorio({ nombres: r.nombre, negocio_id: r.id, cohorte: r.cohorte, etapa: r.etapa, dias: r.dias, numero: r.numero, maximo: CONFIG.maximo_recordatorios });\n  return { json: { para: r.correo, ...c } };\n});\n"
+      },
+      "id": "f7220b14-455b-47d7-ab47-f3f45ab99a74",
+      "name": "Armar recordatorio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.CORREO_REMITENTE }}",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "e78d21cb-8939-4dec-a527-1e2b5885c22e",
+      "name": "Enviar recordatorio",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1980,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "smtp": {
+          "id": "smtpEmbudoDemo01",
+          "name": "SMTP del embudo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/seguimiento.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Reglas del seguimiento (flujo 02) y de los indicadores (flujo 03).\n// Igual que reglas.js: sin require, porque se copia dentro de los nodos Code de n8n.\n\nconst ZONA_BOGOTA_HORAS = -5; // Colombia no cambia de hora en el año.\n\n// '2027-01-20T15:00:00.000Z' -> '2027-01-20' (día en Bogotá). Acepta también 'AAAA-MM-DD'.\nfunction diaBogota(valor) {\n  if (!valor) return null;\n  const texto = String(valor);\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(texto)) return texto;\n  const ms = Date.parse(texto);\n  if (Number.isNaN(ms)) return null;\n  return new Date(ms + ZONA_BOGOTA_HORAS * 3600 * 1000).toISOString().slice(0, 10);\n}\n\nfunction diasEntre(desde, hasta) {\n  const a = Date.parse(desde + 'T00:00:00Z');\n  const b = Date.parse(hasta + 'T00:00:00Z');\n  return Math.round((b - a) / 86400000);\n}\n\nfunction hoyBogota(ahoraMs) {\n  return diaBogota(new Date(ahoraMs).toISOString());\n}\n\nfunction propiedadEntrada(hubspotId) {\n  return 'hs_v2_date_entered_' + hubspotId;\n}\n\nfunction propiedadSalida(hubspotId) {\n  return 'hs_v2_date_exited_' + hubspotId;\n}\n\nfunction etapaPorHubspotId(etapas, hubspotId) {\n  return etapas.find((e) => e.hubspot_id === hubspotId) || null;\n}\n\n// Un negocio pide recordatorio si lleva más de N días quieto desde lo último que pasó\n// (entró a la etapa o se le mandó el último recordatorio) y no ha recibido el máximo.\n// Así, correrlo dos veces el mismo día no repite nada: el segundo cálculo da 0 días.\nfunction evaluarNegocio(negocio, hoy, config) {\n  const p = negocio.properties || {};\n  const etapa = etapaPorHubspotId(config.etapas, p.dealstage);\n  if (!etapa || !etapa.abierta) return { recordar: false, motivo: 'etapa_cerrada' };\n  const entrada = diaBogota(p[propiedadEntrada(p.dealstage)]) || diaBogota(p.createdate);\n  if (!entrada) return { recordar: false, motivo: 'sin_fecha_de_entrada' };\n  const enviados = Number(p.recordatorios_enviados || 0);\n  const ultimo = diaBogota(p.ultimo_recordatorio);\n  const base = ultimo && ultimo > entrada ? ultimo : entrada;\n  const diasQuieto = diasEntre(entrada, hoy);\n  const diasDesdeBase = diasEntre(base, hoy);\n  const resumen = { id: negocio.id, etapa: etapa.nombre, dias_quieto: diasQuieto, enviados };\n  if (ultimo === hoy) return { ...resumen, recordar: false, motivo: 'ya_se_envio_hoy' };\n  if (enviados >= config.maximo_recordatorios) return { ...resumen, recordar: false, motivo: 'maximo_alcanzado' };\n  if (diasDesdeBase <= config.dias_quieto_para_recordar) return { ...resumen, recordar: false, motivo: 'aun_no' };\n  return { ...resumen, recordar: true, motivo: 'quieto', numero: enviados + 1 };\n}\n\n// clave_solicitud = 'correo|COHORTE'. De ahí sale el correo del aspirante.\nfunction correoDeClave(clave) {\n  const texto = String(clave || '');\n  const i = texto.lastIndexOf('|');\n  return i > 0 ? texto.slice(0, i) : null;\n}\n\nfunction mediana(valores) {\n  if (!valores.length) return null;\n  const orden = [...valores].sort((a, b) => a - b);\n  const medio = Math.floor(orden.length / 2);\n  return orden.length % 2 ? orden[medio] : (orden[medio - 1] + orden[medio]) / 2;\n}\n\nfunction redondear(valor, decimales) {\n  if (valor === null || valor === undefined) return null;\n  const f = Math.pow(10, decimales);\n  return Math.round(valor * f) / f;\n}\n\n// Indicadores del embudo a partir de los negocios de HubSpot.\n// - conteo: negocios que hoy están en la etapa.\n// - llegaron: negocios que entraron a la etapa o a una posterior del embudo.\n// - conversion: llegaron a esta etapa / llegaron a la anterior.\n// - mediana_dias: días entre entrar y salir de la etapa, solo de los que ya salieron.\nfunction calcularIndicadores(negocios, etapas, fecha) {\n  const embudo = etapas.filter((e) => e.embudo);\n  const filas = etapas.map((etapa) => {\n    const conteo = negocios.filter((n) => n.properties.dealstage === etapa.hubspot_id).length;\n    const duraciones = [];\n    for (const n of negocios) {\n      const entro = n.properties[propiedadEntrada(etapa.hubspot_id)];\n      const salio = n.properties[propiedadSalida(etapa.hubspot_id)];\n      if (entro && salio) duraciones.push((Date.parse(salio) - Date.parse(entro)) / 86400000);\n    }\n    return {\n      clave: etapa.clave,\n      nombre: etapa.nombre,\n      embudo: Boolean(etapa.embudo),\n      conteo,\n      llegaron: null,\n      conversion: null,\n      mediana_dias: redondear(mediana(duraciones), 1),\n      salieron: duraciones.length,\n    };\n  });\n  embudo.forEach((etapa, i) => {\n    const posteriores = embudo.slice(i).map((e) => e.hubspot_id);\n    const llegaron = negocios.filter((n) =>\n      posteriores.some((id) => n.properties[propiedadEntrada(id)] || n.properties.dealstage === id)\n    ).length;\n    const fila = filas.find((f) => f.clave === etapa.clave);\n    fila.llegaron = llegaron;\n    if (i > 0) {\n      const anterior = filas.find((f) => f.clave === embudo[i - 1].clave);\n      fila.conversion = anterior.llegaron ? redondear(llegaron / anterior.llegaron, 3) : null;\n    }\n  });\n  return { fecha, total_negocios: negocios.length, etapas: filas };\n}\n// ---- fin de src/seguimiento.js ----\n\n// ---- código del nodo ----\nconst hoy = $('Fecha de corte').first().json.hoy;\nconst evaluados = $('Elegir recordatorios').all().map((i) => i.json).filter((e) => e.id);\nconst enviados = $('Enviar recordatorio').isExecuted ? $('Confirmar y reservar').all().map((i) => i.json.id) : [];\nconst ids = new Set(enviados);\nconst quietos = evaluados\n  .filter((e) => e.dias_quieto > CONFIG.dias_quieto_para_recordar)\n  .map((e) => ({ id: e.id, etapa: e.etapa, dias_quieto: e.dias_quieto, enviado_hoy: ids.has(e.id), enviados_despues: e.enviados + (ids.has(e.id) ? 1 : 0) }));\nreturn [{ json: { hoy, evaluados: evaluados.length, quietos, enviados_hoy: ids.size } }];\n"
+      },
+      "id": "75ea2f3a-6350-4383-a9e5-84b092e15e46",
+      "name": "Preparar resumen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        540
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.AIRTABLE_BASE_URL }}/v0/{{ $env.AIRTABLE_BASE_ID }}/Resumenes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.AIRTABLE_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ performUpsert: { fieldsToMergeOn: [\"Fecha\"] }, records: [{ fields: { Fecha: $json.hoy } }] }) }}"
+      },
+      "id": "dbd7e46d-4295-4151-ac19-f2092fc867d0",
+      "name": "Airtable: ¿ya hubo resumen hoy?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        540
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "013c74da-eb48-4c39-a80a-0bb2aed116b2",
+              "leftValue": "={{ ($json.createdRecords || []).length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9239636b-bf1d-4a8a-ab7a-15ad857fc720",
+      "name": "¿Primer resumen de hoy?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/plantillas.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Plantillas de los correos y del informe. Texto plano + HTML sobrio.\n// Se copian dentro de los nodos Code de n8n igual que reglas.js.\n\nconst INSTITUTO = 'Instituto Alcaraván';\nconst PIE = 'Instituto ficticio creado para una demostración. Todos los datos son inventados.';\nconst TINTA = '#1b1b1b';\nconst ACENTO = '#0b5a6b';\nconst BORDE = '#c9c9c9';\n\nfunction escaparHtml(valor) {\n  return String(valor === undefined || valor === null ? '' : valor)\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;');\n}\n\n// 2027-01-25 -> 25/01/2027 (como se escriben las fechas en Colombia). Si no es una fecha, la deja igual.\nfunction formatoFecha(valor) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(String(valor || ''));\n  return m ? m[3] + '/' + m[2] + '/' + m[1] : String(valor || '');\n}\n\nfunction marcoCorreo(titulo, filasHtml) {\n  return (\n    '<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>' + escaparHtml(titulo) + '</title></head>' +\n    '<body style=\"margin:0;padding:24px;background:#ffffff;color:' + TINTA + ';font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5\">' +\n    '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:600px;border:1px solid ' + BORDE + ';border-collapse:collapse\">' +\n    '<tr><td style=\"padding:14px 20px;border-bottom:2px solid ' + ACENTO + ';font-size:13px;letter-spacing:0.04em;text-transform:uppercase\">' + INSTITUTO + ' · Admisiones</td></tr>' +\n    '<tr><td style=\"padding:20px\">' + filasHtml + '</td></tr>' +\n    '<tr><td style=\"padding:12px 20px;border-top:1px solid ' + BORDE + ';font-size:12px;color:#4a4a4a\">' + PIE + '</td></tr>' +\n    '</table></body></html>'\n  );\n}\n\nfunction tablaDatos(pares) {\n  return (\n    '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;margin:12px 0;width:100%\">' +\n    pares\n      .map(\n        ([k, v]) =>\n          '<tr><td style=\"padding:6px 10px;border:1px solid ' + BORDE + ';width:40%;font-size:13px\">' + escaparHtml(k) +\n          '</td><td style=\"padding:6px 10px;border:1px solid ' + BORDE + '\">' + escaparHtml(v) + '</td></tr>'\n      )\n      .join('') +\n    '</table>'\n  );\n}\n\nfunction correoConfirmacion(d) {\n  const asunto = 'Recibimos tu solicitud para ' + d.cohorte + ' (' + INSTITUTO + ')';\n  const pares = [\n    ['Número de solicitud', d.negocio_id],\n    ['Curso', d.curso],\n    ['Cohorte', d.cohorte],\n    ['Inicio', formatoFecha(d.inicio)],\n  ];\n  const texto = [\n    'Hola, ' + d.nombres + ':',\n    '',\n    'Recibimos tu solicitud de admisión. Estos son los datos:',\n    ...pares.map(([k, v]) => '- ' + k + ': ' + v),\n    '',\n    'En los próximos días te escribimos para contarte el siguiente paso.',\n    'Si no hiciste esta solicitud, responde este correo y la borramos.',\n    '',\n    INSTITUTO + ' · Admisiones',\n    PIE,\n  ].join('\\n');\n  const html = marcoCorreo(\n    asunto,\n    '<p style=\"margin:0 0 12px\">Hola, ' + escaparHtml(d.nombres) + ':</p>' +\n      '<p style=\"margin:0 0 12px\">Recibimos tu solicitud de admisión. Estos son los datos:</p>' +\n      tablaDatos(pares) +\n      '<p style=\"margin:12px 0 0\">En los próximos días te escribimos para contarte el siguiente paso. Si no hiciste esta solicitud, responde este correo y la borramos.</p>'\n  );\n  return { asunto, texto, html };\n}\n\nfunction correoRecordatorio(d) {\n  const asunto = 'Tu solicitud ' + d.negocio_id + ' sigue abierta (' + INSTITUTO + ')';\n  const texto = [\n    'Hola, ' + d.nombres + ':',\n    '',\n    'Tu solicitud para ' + d.cohorte + ' está en la etapa «' + d.etapa + '» desde hace ' + d.dias + ' días.',\n    'Si todavía te interesa, responde este correo y seguimos. Si ya no, también nos sirve saberlo.',\n    '',\n    'Este es el recordatorio ' + d.numero + ' de ' + d.maximo + '. No te escribiremos más de ' + d.maximo + ' veces.',\n    '',\n    INSTITUTO + ' · Admisiones',\n    PIE,\n  ].join('\\n');\n  const html = marcoCorreo(\n    asunto,\n    '<p style=\"margin:0 0 12px\">Hola, ' + escaparHtml(d.nombres) + ':</p>' +\n      '<p style=\"margin:0 0 12px\">Tu solicitud para <strong>' + escaparHtml(d.cohorte) + '</strong> está en la etapa «' +\n      escaparHtml(d.etapa) + '» desde hace ' + escaparHtml(d.dias) + ' días.</p>' +\n      '<p style=\"margin:0 0 12px\">Si todavía te interesa, responde este correo y seguimos. Si ya no, también nos sirve saberlo.</p>' +\n      '<p style=\"margin:0;font-size:13px\">Recordatorio ' + escaparHtml(d.numero) + ' de ' + escaparHtml(d.maximo) + '. No te escribiremos más de ' + escaparHtml(d.maximo) + ' veces.</p>'\n  );\n  return { asunto, texto, html };\n}\n\nfunction correoResumenEquipo(d) {\n  const asunto = 'Resumen de admisiones del ' + formatoFecha(d.fecha) + ': ' + d.quietos.length + ' negocios quietos';\n  const lineas = d.quietos.map(\n    (q) => q.id + ' · ' + q.etapa + ' · ' + q.dias_quieto + ' días · recordatorios: ' + q.enviados_despues + (q.enviado_hoy ? ' (uno enviado hoy)' : '')\n  );\n  const texto = [\n    'Resumen del ' + formatoFecha(d.fecha) + '.',\n    '',\n    'Recordatorios enviados hoy: ' + d.enviados_hoy,\n    'Negocios quietos más de ' + d.dias + ' días: ' + d.quietos.length,\n    ...lineas.map((l) => '- ' + l),\n    '',\n    'Los que ya recibieron ' + d.maximo + ' recordatorios necesitan una llamada.',\n    PIE,\n  ].join('\\n');\n  const filas = d.quietos\n    .map(\n      (q) =>\n        '<tr><td style=\"padding:6px 8px;border:1px solid ' + BORDE + '\">' + escaparHtml(q.id) + '</td>' +\n        '<td style=\"padding:6px 8px;border:1px solid ' + BORDE + '\">' + escaparHtml(q.etapa) + '</td>' +\n        '<td style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">' + escaparHtml(q.dias_quieto) + '</td>' +\n        '<td style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">' + escaparHtml(q.enviados_despues) + '</td></tr>'\n    )\n    .join('');\n  const html = marcoCorreo(\n    asunto,\n    '<p style=\"margin:0 0 12px\">Resumen del ' + escaparHtml(formatoFecha(d.fecha)) + '. Recordatorios enviados hoy: <strong>' + escaparHtml(d.enviados_hoy) + '</strong>.</p>' +\n      '<table cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%;font-size:13px\">' +\n      '<tr><th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:left\">Negocio</th><th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:left\">Etapa</th>' +\n      '<th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">Días quieto</th><th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">Recordatorios</th></tr>' +\n      filas + '</table>' +\n      '<p style=\"margin:12px 0 0\">Los que ya recibieron ' + escaparHtml(d.maximo) + ' recordatorios necesitan una llamada.</p>'\n  );\n  return { asunto, texto, html };\n}\n\nfunction formatoPorcentaje(valor) {\n  if (valor === null || valor === undefined) return 'sin dato';\n  return (Math.round(valor * 1000) / 10).toFixed(1).replace('.', ',') + ' %';\n}\n\nfunction formatoDias(valor) {\n  if (valor === null || valor === undefined) return 'sin dato';\n  return String(valor).replace('.', ',');\n}\n\n// Informe HTML estático del embudo. Las fuentes se cargan desde ../recursos/fuentes.\nfunction informeHtml(ind) {\n  const filas = ind.etapas\n    .map((e, i) => {\n      const barra = ind.total_negocios ? Math.round((e.llegaron || 0) / ind.total_negocios * 100) : 0;\n      return (\n        '<tr>' +\n        '<td class=\"num\">' + (i + 1) + '</td>' +\n        '<td>' + escaparHtml(e.nombre) + (e.embudo ? '' : ' <span class=\"nota\">(fuera del embudo)</span>') + '</td>' +\n        '<td class=\"cifra\">' + e.conteo + '</td>' +\n        '<td class=\"cifra\">' + (e.embudo ? e.llegaron : 'sin dato') + '</td>' +\n        '<td class=\"barra-celda\">' + (e.embudo ? '<span class=\"barra\" style=\"width:' + barra + '%\"></span>' : '') + '</td>' +\n        '<td class=\"cifra\">' + (e.embudo && i > 0 ? formatoPorcentaje(e.conversion) : 'sin dato') + '</td>' +\n        '<td class=\"cifra\">' + formatoDias(e.mediana_dias) + (e.salieron ? ' <span class=\"nota\">(n=' + e.salieron + ')</span>' : '') + '</td>' +\n        '</tr>'\n      );\n    })\n    .join('');\n  return (\n    '<!DOCTYPE html>\\n<html lang=\"es\">\\n<head>\\n<meta charset=\"utf-8\">\\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\\n' +\n    '<title>Informe del embudo de admisión · ' + escaparHtml(formatoFecha(ind.fecha)) + '</title>\\n' +\n    '<link rel=\"stylesheet\" href=\"../recursos/ficha.css\">\\n</head>\\n<body>\\n<main class=\"hoja\">\\n' +\n    '<header class=\"encabezado\"><div><p class=\"entidad\">' + INSTITUTO + ' · Admisiones</p>' +\n    '<h1>Informe del embudo de admisión</h1></div>' +\n    '<p class=\"meta\">Corte: ' + escaparHtml(formatoFecha(ind.fecha)) + ' · Negocios en el pipeline: ' + ind.total_negocios + ' · Fuente: HubSpot (en esta demo, el simulador con fechas simuladas)</p></header>\\n' +\n    '<section><h2><span class=\"n\">1</span> Negocios por etapa</h2>\\n' +\n    '<div class=\"tabla-envoltura\"><table class=\"tabla\">\\n<thead><tr><th class=\"num\">#</th><th>Etapa</th><th class=\"cifra\">Hoy en la etapa</th><th class=\"cifra\">Llegaron</th><th>Proporción del total</th><th class=\"cifra\">Conversión desde la anterior</th><th class=\"cifra\">Mediana de días en la etapa</th></tr></thead>\\n' +\n    '<tbody>' + filas + '</tbody></table></div></section>\\n' +\n    '<section><h2><span class=\"n\">2</span> Cómo se calcula</h2><ul class=\"definiciones\">' +\n    '<li><strong>Hoy en la etapa:</strong> negocios cuya etapa actual es esa.</li>' +\n    '<li><strong>Llegaron:</strong> negocios que entraron a esa etapa o a una posterior del embudo.</li>' +\n    '<li><strong>Conversión:</strong> llegaron a la etapa ÷ llegaron a la etapa anterior.</li>' +\n    '<li><strong>Mediana de días:</strong> días entre entrar y salir de la etapa, solo de los negocios que ya salieron (n).</li>' +\n    '</ul><p class=\"nota\">Cada cifra de esta página se recalcula aparte con <code>scripts/cuadre.mjs</code> y debe dar igual.</p></section>\\n' +\n    '<footer class=\"pie\">' + PIE + '</footer>\\n</main>\\n</body>\\n</html>\\n'\n  );\n}\n// ---- fin de src/plantillas.js ----\n\n// ---- código del nodo ----\nconst r = $('Preparar resumen').first().json;\nconst c = correoResumenEquipo({ fecha: r.hoy, quietos: r.quietos, enviados_hoy: r.enviados_hoy, dias: CONFIG.dias_quieto_para_recordar, maximo: CONFIG.maximo_recordatorios });\nreturn [{ json: { para: $env.CORREO_EQUIPO, ...c } }];\n"
+      },
+      "id": "b4a012b5-4687-4195-acbd-15d3f18a0345",
+      "name": "Armar resumen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.CORREO_REMITENTE }}",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "ee9884e5-6e3e-4ec8-ac95-3d2464a88a2a",
+      "name": "Enviar resumen al equipo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1760,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "smtp": {
+          "id": "smtpEmbudoDemo01",
+          "name": "SMTP del embudo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.AIRTABLE_BASE_URL }}/v0/{{ $env.AIRTABLE_BASE_ID }}/Resumenes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.AIRTABLE_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ records: [{ id: $('Airtable: ¿ya hubo resumen hoy?').first().json.records[0].id, fields: { Quietos: $('Preparar resumen').first().json.quietos.length, Recordatorios: $('Preparar resumen').first().json.enviados_hoy, Enviado: true } }] }) }}"
+      },
+      "id": "a0ea06e4-a4b9-44b7-a0c4-2f3205c3dfec",
+      "name": "Airtable: anotar resumen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n\n// ---- código del nodo ----\nconst r = $('Preparar resumen').first().json;\nreturn [{ json: {\n  hoy: r.hoy,\n  negocios_abiertos: r.evaluados,\n  quietos: r.quietos.length,\n  recordatorios_enviados: $('Enviar recordatorio').isExecuted ? $('Enviar recordatorio').all().length : 0,\n  resumen_enviado: $('Enviar resumen al equipo').isExecuted,\n} }];\n"
+      },
+      "id": "f888635b-9d50-47c1-a080-8b07d7c74963",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        540
+      ]
+    }
+  ],
+  "connections": {
+    "Todos los días 8:00": {
+      "main": [
+        [
+          {
+            "node": "Fecha de corte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correr a mano o en prueba": {
+      "main": [
+        [
+          {
+            "node": "Fecha de corte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fecha de corte": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: negocios abiertos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: negocios abiertos": {
+      "main": [
+        [
+          {
+            "node": "Elegir recordatorios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Elegir recordatorios": {
+      "main": [
+        [
+          {
+            "node": "¿Toca recordar?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Preparar resumen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Toca recordar?": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: releer negocio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: releer negocio": {
+      "main": [
+        [
+          {
+            "node": "Confirmar y reservar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmar y reservar": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: anotar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: anotar recordatorio": {
+      "main": [
+        [
+          {
+            "node": "Armar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar recordatorio": {
+      "main": [
+        [
+          {
+            "node": "Enviar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar resumen": {
+      "main": [
+        [
+          {
+            "node": "Airtable: ¿ya hubo resumen hoy?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable: ¿ya hubo resumen hoy?": {
+      "main": [
+        [
+          {
+            "node": "¿Primer resumen de hoy?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Primer resumen de hoy?": {
+      "main": [
+        [
+          {
+            "node": "Armar resumen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar resumen": {
+      "main": [
+        [
+          {
+            "node": "Enviar resumen al equipo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar resumen al equipo": {
+      "main": [
+        [
+          {
+            "node": "Airtable: anotar resumen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable: anotar resumen": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Bogota",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "nota": "Generado por scripts/construir_flujos.mjs. Datos de ejemplo ficticios."
+  },
+  "tags": []
+}

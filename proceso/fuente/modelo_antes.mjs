@@ -1,0 +1,110 @@
+// ANTES: la admisión hecha a mano (caso ficticio).
+// El formulario llega como correo, todo se copia a hojas de Excel y los
+// recordatorios dependen de que alguien se acuerde.
+// No hay carril «Sistema»: en el antes nada se hace solo.
+
+const C = 'Carril_coordinacion';
+const A = 'Carril_asesor';
+
+export default {
+  clave: 'antes',
+  idProceso: 'Proceso_admision_antes',
+  nombreProceso: 'Admisión de aspirantes, antes (a mano)',
+  nombrePool: 'Instituto ficticio: admisiones',
+  nombreAspirante: 'Aspirante',
+  documentacion: 'Caso ficticio con fines de portafolio. Instituto inventado de cursos cortos de comercio exterior. Sin datos reales.',
+  carriles: [
+    { id: C, nombre: 'Coordinación académica', alto: 200, filas: { r0: 100 } },
+    { id: A, nombre: 'Asesor de admisiones', alto: 390, filas: { r0: 95, r1: 235, r2: 340 } }
+  ],
+  mensajes: [
+    { id: 'Mensaje_solicitud', nombre: 'Solicitud (llega como correo)' },
+    { id: 'Mensaje_pedido_datos', nombre: 'Pedido de datos faltantes' },
+    { id: 'Mensaje_datos', nombre: 'Datos faltantes' },
+    { id: 'Mensaje_sin_cupo', nombre: 'Aviso de que no hay cupo' },
+    { id: 'Mensaje_agendar', nombre: 'Correo para agendar entrevista' },
+    { id: 'Mensaje_respuesta', nombre: 'Respuesta del aspirante' },
+    { id: 'Mensaje_decision', nombre: 'Decisión de admisión' }
+  ],
+  nodos: [
+    { id: 'Inicio_correo', tipo: 'startEvent', evento: 'message', mensaje: 'Mensaje_solicitud', nombre: 'Correo de solicitud recibido', carril: A, col: 0 },
+    { id: 'Tarea_copiar', tipo: 'userTask', nombre: 'Copiar los datos a la hoja de Excel', carril: A, col: 1 },
+    { id: 'Tarea_revisar_ojo', tipo: 'userTask', nombre: 'Revisar a ojo si ya estaba registrado', carril: A, col: 2 },
+    { id: 'Compuerta_ya_estaba', tipo: 'exclusiveGateway', nombre: '¿Ya estaba en la hoja?', carril: A, col: 3 },
+    { id: 'Tarea_actualizar_fila', tipo: 'userTask', nombre: 'Actualizar la fila que ya existía', carril: A, col: 4, fila: 'r1' },
+    { id: 'Union_ya_estaba', tipo: 'exclusiveGateway', nombre: '', carril: A, col: 5 },
+    { id: 'Compuerta_completos', tipo: 'exclusiveGateway', nombre: '¿Están completos los datos?', carril: A, col: 6 },
+    { id: 'Tarea_pedir_datos', tipo: 'sendTask', mensaje: 'Mensaje_pedido_datos', nombre: 'Pedir por correo los datos faltantes', carril: A, col: 7 },
+    { id: 'Espera_datos', tipo: 'eventBasedGateway', nombre: '', carril: A, col: 8 },
+    { id: 'Evento_datos_recibidos', tipo: 'intermediateCatchEvent', evento: 'message', mensaje: 'Mensaje_datos', nombre: 'Datos faltantes recibidos', carril: A, col: 9 },
+    { id: 'Evento_sin_datos', tipo: 'intermediateCatchEvent', evento: 'timer', nombre: 'Pasa el tiempo sin los datos', carril: A, col: 9, fila: 'r1',
+      doc: 'No hay un plazo definido: depende de cuándo alguien revise el correo.' },
+    { id: 'Tarea_completar_fila', tipo: 'userTask', nombre: 'Completar la fila en Excel', carril: A, col: 10 },
+    { id: 'Fin_perdida', tipo: 'endEvent', nombre: 'Solicitud perdida sin respuesta', carril: A, col: 10, fila: 'r1' },
+    { id: 'Union_completos', tipo: 'exclusiveGateway', nombre: '', carril: A, col: 11 },
+    { id: 'Tarea_revisar_cupos', tipo: 'userTask', nombre: 'Revisar cupos en la hoja de cohortes', carril: C, col: 12 },
+    { id: 'Compuerta_cupo', tipo: 'exclusiveGateway', nombre: '¿Hay cupo en la cohorte?', carril: C, col: 13 },
+    { id: 'Tarea_avisar_sin_cupo', tipo: 'sendTask', mensaje: 'Mensaje_sin_cupo', nombre: 'Avisar por correo que no hay cupo', carril: C, col: 14 },
+    { id: 'Fin_sin_cupo', tipo: 'endEvent', nombre: 'Solicitud sin cupo', carril: C, col: 15 },
+    { id: 'Union_recordatorio', tipo: 'exclusiveGateway', nombre: '', carril: A, col: 16 },
+    { id: 'Tarea_correo_agendar', tipo: 'sendTask', mensaje: 'Mensaje_agendar', nombre: 'Escribir correo para agendar', carril: A, col: 17 },
+    { id: 'Espera_respuesta', tipo: 'eventBasedGateway', nombre: '', carril: A, col: 18 },
+    { id: 'Evento_respuesta', tipo: 'intermediateCatchEvent', evento: 'message', mensaje: 'Mensaje_respuesta', nombre: 'Respuesta del aspirante recibida', carril: A, col: 19 },
+    { id: 'Evento_sin_respuesta', tipo: 'intermediateCatchEvent', evento: 'timer', nombre: 'Pasa el tiempo sin respuesta', carril: A, col: 19, fila: 'r1',
+      doc: 'No hay un plazo definido: el seguimiento depende de la memoria del asesor.' },
+    { id: 'Tarea_agendar', tipo: 'userTask', nombre: 'Agendar la entrevista', carril: A, col: 20 },
+    { id: 'Compuerta_se_acuerda', tipo: 'exclusiveGateway', nombre: '¿Alguien se acuerda de escribirle otra vez?', carril: A, col: 20, fila: 'r1' },
+    { id: 'Fin_olvidada', tipo: 'endEvent', nombre: 'Solicitud olvidada', carril: A, col: 21, fila: 'r1' },
+    { id: 'Tarea_entrevistar', tipo: 'manualTask', nombre: 'Entrevistar al aspirante', carril: A, col: 21 },
+    { id: 'Tarea_decidir', tipo: 'userTask', nombre: 'Decidir la admisión', carril: C, col: 22 },
+    { id: 'Tarea_comunicar', tipo: 'sendTask', mensaje: 'Mensaje_decision', nombre: 'Comunicar la decisión por correo', carril: C, col: 23 },
+    { id: 'Tarea_anotar', tipo: 'userTask', nombre: 'Anotar el resultado en Excel', carril: A, col: 24 },
+    { id: 'Fin_anotado', tipo: 'endEvent', nombre: 'Resultado anotado en Excel', carril: A, col: 25 }
+  ],
+  flujos: [
+    { de: 'Inicio_correo', a: 'Tarea_copiar' },
+    { de: 'Tarea_copiar', a: 'Tarea_revisar_ojo' },
+    { de: 'Tarea_revisar_ojo', a: 'Compuerta_ya_estaba' },
+    { de: 'Compuerta_ya_estaba', a: 'Tarea_actualizar_fila', nombre: 'Sí, se nota', condicion: 'el asesor reconoce el registro', ruta: 'vh' },
+    { de: 'Compuerta_ya_estaba', a: 'Union_ya_estaba', nombre: 'No, o no se nota', defecto: true },
+    { de: 'Tarea_actualizar_fila', a: 'Union_ya_estaba', ruta: 'hv' },
+    { de: 'Union_ya_estaba', a: 'Compuerta_completos' },
+    { de: 'Compuerta_completos', a: 'Tarea_pedir_datos', nombre: 'No', condicion: 'falta algún dato' },
+    { de: 'Compuerta_completos', a: 'Union_completos', nombre: 'Sí', defecto: true,
+      ruta: { salida: 'aba', carril: A, canal: 'r2', entrada: 'aba' } },
+    { de: 'Tarea_pedir_datos', a: 'Espera_datos' },
+    { de: 'Espera_datos', a: 'Evento_datos_recibidos' },
+    { de: 'Espera_datos', a: 'Evento_sin_datos', ruta: 'vh' },
+    { de: 'Evento_datos_recibidos', a: 'Tarea_completar_fila' },
+    { de: 'Evento_sin_datos', a: 'Fin_perdida' },
+    { de: 'Tarea_completar_fila', a: 'Union_completos' },
+    { de: 'Union_completos', a: 'Tarea_revisar_cupos', ruta: 'hv' },
+    { de: 'Tarea_revisar_cupos', a: 'Compuerta_cupo' },
+    { de: 'Compuerta_cupo', a: 'Tarea_avisar_sin_cupo', nombre: 'No', condicion: 'cohorte llena' },
+    { de: 'Compuerta_cupo', a: 'Union_recordatorio', nombre: 'Sí', defecto: true, ruta: 'vh' },
+    { de: 'Tarea_avisar_sin_cupo', a: 'Fin_sin_cupo' },
+    { de: 'Union_recordatorio', a: 'Tarea_correo_agendar' },
+    { de: 'Tarea_correo_agendar', a: 'Espera_respuesta' },
+    { de: 'Espera_respuesta', a: 'Evento_respuesta' },
+    { de: 'Espera_respuesta', a: 'Evento_sin_respuesta', ruta: 'vh' },
+    { de: 'Evento_respuesta', a: 'Tarea_agendar' },
+    { de: 'Evento_sin_respuesta', a: 'Compuerta_se_acuerda' },
+    { de: 'Compuerta_se_acuerda', a: 'Union_recordatorio', nombre: 'Sí', condicion: 'alguien se acuerda',
+      ruta: { salida: 'aba', carril: A, canal: 'r2', entrada: 'aba' } },
+    { de: 'Compuerta_se_acuerda', a: 'Fin_olvidada', nombre: 'No', defecto: true },
+    { de: 'Tarea_agendar', a: 'Tarea_entrevistar' },
+    { de: 'Tarea_entrevistar', a: 'Tarea_decidir', ruta: 'hv' },
+    { de: 'Tarea_decidir', a: 'Tarea_comunicar' },
+    { de: 'Tarea_comunicar', a: 'Tarea_anotar', ruta: 'hv' },
+    { de: 'Tarea_anotar', a: 'Fin_anotado' }
+  ],
+  flujosMensaje: [
+    { id: 'Mensaje_flujo_solicitud', de: 'aspirante', a: 'Inicio_correo', mensaje: 'Mensaje_solicitud', nombre: 'Solicitud (llega como correo)' },
+    { id: 'Mensaje_flujo_pedido', de: 'Tarea_pedir_datos', a: 'aspirante', mensaje: 'Mensaje_pedido_datos', nombre: 'Pedido de datos' },
+    { id: 'Mensaje_flujo_datos', de: 'aspirante', a: 'Evento_datos_recibidos', mensaje: 'Mensaje_datos', nombre: 'Datos faltantes' },
+    { id: 'Mensaje_flujo_sin_cupo', de: 'Tarea_avisar_sin_cupo', a: 'aspirante', mensaje: 'Mensaje_sin_cupo', nombre: 'No hay cupo' },
+    { id: 'Mensaje_flujo_agendar', de: 'Tarea_correo_agendar', a: 'aspirante', mensaje: 'Mensaje_agendar', nombre: 'Correo para agendar' },
+    { id: 'Mensaje_flujo_respuesta', de: 'aspirante', a: 'Evento_respuesta', mensaje: 'Mensaje_respuesta', nombre: 'Respuesta' },
+    { id: 'Mensaje_flujo_decision', de: 'Tarea_comunicar', a: 'aspirante', mensaje: 'Mensaje_decision', nombre: 'Decisión' }
+  ]
+};

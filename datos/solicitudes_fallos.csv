@@ -1,0 +1,8 @@
+﻿id;fecha;nombres;apellidos;correo;celular;ciudad;cohorte;situacion;experiencia;financia;autoriza_datos;caso;esperado;ficticio
+F001;05/01/2027 09:00;Santiago;Cárdenas Ospina;santiago.cardenas.54@ejemplo.test;+57 300 000 0054;Barranquilla;LOG-2027-01;estudiante;menos_1;si;sí;fallo_pasajero;nuevo:B;sí
+F002;05/01/2027 10:00;Mónica;Acuña Patiño;monica.acuna.55@ejemplo.test;+57 300 000 0055;Santa Marta;ADU-2027-01;estudiante;mas_3;no;sí;fallo_pasajero;nuevo:B;sí
+F003;05/01/2027 11:00;Julián;Quintero Bermúdez;julian.quintero.56@ejemplo.test;+57 300 000 0056;Ibagué;ADU-2027-01;otro;menos_1;no;sí;fallo_pasajero;nuevo:C;sí
+F004;05/01/2027 12:00;Tomás;Acuña Ibáñez;tomas.acuna.57@ejemplo.test;+57 300 000 0057;Ibagué;ADU-2027-01;estudiante;ninguna;no;sí;fallo_pasajero;nuevo:C;sí
+F005;05/01/2027 13:00;Alejandra;Acuña Cifuentes;alejandra.acuna.58@ejemplo.test;+57 300 000 0058;Bucaramanga;ADU-2027-01;otro;ninguna;si;sí;fallo_pasajero;nuevo:C;sí
+F006;05/01/2027 14:00;Lucía;Muñoz Núñez;lucia.munoz.59@ejemplo.test;+57 300 000 0059;Cartagena;LOG-2027-01;empresario;ninguna;si;sí;fallo_persistente;revision:error_tecnico>nuevo:A;sí
+F007;05/01/2027 15:00;Joaquín;Ibáñez Bermúdez;joaquin.ibanez.60@ejemplo.test;+57 300 000 0060;Bucaramanga;INC-2027-01;otro;menos_1;si;sí;envio_simultaneo;nuevo:B;sí

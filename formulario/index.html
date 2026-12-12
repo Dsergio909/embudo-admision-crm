@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha de inscripción · Instituto Alcaraván (ficticio)</title>
+<link rel="stylesheet" href="../recursos/ficha.css">
+</head>
+<body>
+<main class="hoja">
+  <header class="encabezado">
+    <div>
+      <p class="entidad">Instituto Alcaraván · Admisiones</p>
+      <h1>Ficha de inscripción a cursos cortos de comercio exterior</h1>
+    </div>
+    <dl class="formato" aria-label="Datos del formato">
+      <dt>Formato</dt><dd>AD-01</dd>
+      <dt>Versión</dt><dd>1</dd>
+      <dt>Tiempo</dt><dd>3 minutos</dd>
+    </dl>
+    <p class="meta">Instituto ficticio para una demostración. No escribas datos reales.</p>
+  </header>
+
+  <div class="cuerpo">
+    <div>
+      <div id="constancia" class="constancia oculto" tabindex="-1" aria-live="polite"></div>
+
+      <div id="resumen-errores" class="resumen-errores oculto" tabindex="-1" role="alert">
+        <h2>Hay campos por revisar</h2>
+        <ul id="lista-errores"></ul>
+      </div>
+
+      <form id="ficha" novalidate data-webhook="http://127.0.0.1:5680/webhook/solicitud">
+        <section aria-labelledby="s1">
+          <h2 id="s1"><span class="n">1</span> Datos personales</h2>
+          <div class="fila">
+            <div class="campo">
+              <label for="nombres">Nombres</label>
+              <input id="nombres" name="nombres" type="text" autocomplete="given-name" maxlength="80" required aria-describedby="error-nombres">
+              <p class="error oculto" id="error-nombres"></p>
+            </div>
+            <div class="campo">
+              <label for="apellidos">Apellidos</label>
+              <input id="apellidos" name="apellidos" type="text" autocomplete="family-name" maxlength="80" required aria-describedby="error-apellidos">
+              <p class="error oculto" id="error-apellidos"></p>
+            </div>
+            <div class="campo">
+              <label for="correo">Correo electrónico</label>
+              <input id="correo" name="correo" type="email" autocomplete="email" maxlength="254" required aria-describedby="ayuda-correo error-correo">
+              <p class="ayuda" id="ayuda-correo">A este correo llega la confirmación.</p>
+              <p class="error oculto" id="error-correo"></p>
+            </div>
+            <div class="campo">
+              <label for="celular">Celular</label>
+              <input id="celular" name="celular" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" required aria-describedby="ayuda-celular error-celular">
+              <p class="ayuda" id="ayuda-celular">Celular de Colombia, 10 dígitos. Ejemplo: 300 000 0000.</p>
+              <p class="error oculto" id="error-celular"></p>
+            </div>
+            <div class="campo">
+              <label for="ciudad">Ciudad donde vives</label>
+              <input id="ciudad" name="ciudad" type="text" autocomplete="address-level2" maxlength="80" required aria-describedby="error-ciudad">
+              <p class="error oculto" id="error-ciudad"></p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="s2">
+          <h2 id="s2"><span class="n">2</span> Curso y cohorte</h2>
+          <div class="campo">
+            <label for="cohorte">Cohorte</label>
+            <select id="cohorte" name="cohorte" required aria-describedby="error-cohorte">
+              <option value="">Elige una cohorte</option>
+              <!-- cohortes-inicio -->
+          <option value="INC-2027-01">INC-2027-01 · Incoterms 2020 en la práctica (inicia 08/02/2027)</option>
+          <option value="ADU-2027-01">ADU-2027-01 · Trámite aduanero de importación (inicia 15/02/2027)</option>
+          <option value="LOG-2027-01">LOG-2027-01 · Logística y fletes internacionales (inicia 01/03/2027)</option>
+          <option value="EXP-2027-01">EXP-2027-01 · Primeros pasos para exportar (inicia 08/03/2027)</option>
+              <!-- cohortes-fin -->
+            </select>
+            <p class="error oculto" id="error-cohorte"></p>
+          </div>
+        </section>
+
+        <section aria-labelledby="s3">
+          <h2 id="s3"><span class="n">3</span> Perfil</h2>
+          <div class="fila">
+            <fieldset class="ancho" id="grupo-situacion" aria-describedby="error-situacion">
+              <legend>Situación actual</legend>
+              <div class="opciones">
+                <label class="opcion"><input type="radio" name="situacion" value="empleado" required> Empleado en comercio exterior o logística</label>
+                <label class="opcion"><input type="radio" name="situacion" value="empresario"> Empresario o emprendedor</label>
+                <label class="opcion"><input type="radio" name="situacion" value="estudiante"> Estudiante</label>
+                <label class="opcion"><input type="radio" name="situacion" value="otro"> Otra situación</label>
+              </div>
+              <p class="error oculto" id="error-situacion"></p>
+            </fieldset>
+            <fieldset id="grupo-experiencia" aria-describedby="error-experiencia">
+              <legend>Experiencia en comercio exterior</legend>
+              <div class="opciones">
+                <label class="opcion"><input type="radio" name="experiencia" value="ninguna" required> Ninguna</label>
+                <label class="opcion"><input type="radio" name="experiencia" value="menos_1"> Menos de 1 año</label>
+                <label class="opcion"><input type="radio" name="experiencia" value="de_1_a_3"> De 1 a 3 años</label>
+                <label class="opcion"><input type="radio" name="experiencia" value="mas_3"> Más de 3 años</label>
+              </div>
+              <p class="error oculto" id="error-experiencia"></p>
+            </fieldset>
+            <fieldset id="grupo-financia" aria-describedby="error-financia">
+              <legend>¿Una empresa paga el curso?</legend>
+              <div class="opciones">
+                <label class="opcion"><input type="radio" name="financia" value="si" required> Sí</label>
+                <label class="opcion"><input type="radio" name="financia" value="no"> No</label>
+              </div>
+              <p class="error oculto" id="error-financia"></p>
+            </fieldset>
+          </div>
+        </section>
+
+        <section aria-labelledby="s4">
+          <h2 id="s4"><span class="n">4</span> Autorización de datos</h2>
+          <div class="autorizacion" id="grupo-autoriza_datos">
+            <label class="opcion"><input type="checkbox" id="autoriza_datos" name="autoriza_datos" value="si" required aria-describedby="error-autoriza_datos">
+              Autorizo al Instituto Alcaraván a usar estos datos solo para responder esta solicitud de admisión. Puedo pedir que los borren cuando quiera.</label>
+            <p class="error oculto" id="error-autoriza_datos"></p>
+          </div>
+        </section>
+
+        <div class="acciones">
+          <button type="submit" id="enviar">Enviar solicitud</button>
+          <span class="ayuda" id="estado-envio" aria-live="polite"></span>
+        </div>
+      </form>
+    </div>
+
+    <aside class="lateral" aria-label="Instrucciones">
+      <h2>Antes de llenar</h2>
+      <ol>
+        <li>Todos los campos son obligatorios.</li>
+        <li>Usa un correo que revises: ahí llega el número de tu solicitud.</li>
+        <li>Si ya enviaste una ficha para la misma cohorte, enviarla otra vez solo actualiza tus datos.</li>
+      </ol>
+      <h2>Qué pasa después</h2>
+      <p>La solicitud entra al equipo de admisiones en el orden en que llega. Si algo no cuadra (por ejemplo, la cohorte ya no tiene cupos), una persona la revisa y te escribe.</p>
+      <p class="ayuda">Este formulario es parte de una demostración con datos inventados.</p>
+    </aside>
+  </div>
+
+  <footer class="pie">Instituto Alcaraván es un instituto ficticio. Formulario de demostración del proyecto «Embudo de admisión con CRM».</footer>
+</main>
+<script src="formulario.js"></script>
+</body>
+</html>

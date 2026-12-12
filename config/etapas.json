@@ -1,0 +1,13 @@
+{
+  "_nota": "Etapas del pipeline de negocios. hubspot_id es el id interno de la etapa en HubSpot: si el plan gratis no deja crear estas etapas, cambie aquí hubspot_id por el id de la etapa que ya existe y no toque nada más.",
+  "pipeline_nombre": "Admisiones",
+  "dias_quieto_para_recordar": 3,
+  "maximo_recordatorios": 2,
+  "etapas": [
+    { "clave": "solicitud_recibida", "nombre": "Solicitud recibida", "hubspot_id": "solicitud_recibida", "probabilidad": "0.1", "abierta": true, "embudo": true },
+    { "clave": "contactado", "nombre": "Contactado", "hubspot_id": "contactado", "probabilidad": "0.3", "abierta": true, "embudo": true },
+    { "clave": "pago_pendiente", "nombre": "Pago pendiente", "hubspot_id": "pago_pendiente", "probabilidad": "0.6", "abierta": true, "embudo": true },
+    { "clave": "matriculado", "nombre": "Matriculado", "hubspot_id": "matriculado", "probabilidad": "1.0", "abierta": false, "embudo": true },
+    { "clave": "no_continua", "nombre": "No continúa", "hubspot_id": "no_continua", "probabilidad": "0.0", "abierta": false, "embudo": false }
+  ]
+}

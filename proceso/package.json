@@ -1,0 +1,22 @@
+{
+  "name": "proceso-admision-bpmn",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mapa del proceso de admisión (caso ficticio) en BPMN 2.0: antes y después de automatizarlo.",
+  "license": "MIT",
+  "scripts": {
+    "construir": "node fuente/construir.mjs",
+    "test": "node fuente/construir.mjs --comprobar && bpmnlint --max-warnings=0 admision_antes.bpmn admision_despues.bpmn && echo bpmnlint: 0 errores y 0 advertencias && node scripts/validar_xsd.mjs && node scripts/revisar_modelo.mjs && node scripts/probar_revisor.mjs && node scripts/comparar.mjs",
+    "imagenes": "node scripts/exportar_imagenes.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "bpmn-js": "18.33.1",
+    "bpmn-moddle": "10.4.0",
+    "bpmnlint": "12.2.0",
+    "puppeteer-core": "26.1.0",
+    "xmllint-wasm": "5.3.0"
+  }
+}

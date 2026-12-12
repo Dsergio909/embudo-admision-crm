@@ -1,0 +1,1221 @@
+{
+  "id": "EmbudoEntrada001",
+  "name": "01 Entrada de solicitudes",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "solicitud",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "7663d4b4-59f4-468a-a004-6b61d86a6ee2",
+      "name": "Solicitud del formulario",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "7ef1730a-e1dc-4631-a888-142dffa9e0a6"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/reglas.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Reglas de negocio del embudo de admisión: validar, normalizar y calificar.\n// Este archivo es la única fuente de estas reglas. scripts/construir_flujos.mjs\n// lo copia dentro de los nodos Code de n8n, y pruebas/reglas.test.mjs lo prueba.\n// No usa require ni nada de Node: tiene que correr igual dentro de n8n.\n\nconst OPCIONES = {\n  situacion: {\n    empresario: 'Empresario o emprendedor',\n    empleado: 'Empleado en comercio exterior o logística',\n    estudiante: 'Estudiante',\n    otro: 'Otra situación',\n  },\n  experiencia: {\n    ninguna: 'Ninguna',\n    menos_1: 'Menos de 1 año',\n    de_1_a_3: 'De 1 a 3 años',\n    mas_3: 'Más de 3 años',\n  },\n  financia: { si: 'Sí', no: 'No' },\n};\n\n// Calificación con puntos visibles. Nada de IA: cualquiera puede rehacer la cuenta.\nconst PUNTOS = {\n  situacion: { empresario: 3, empleado: 3, estudiante: 1, otro: 0 },\n  experiencia: { mas_3: 3, de_1_a_3: 2, menos_1: 1, ninguna: 0 },\n  financia: { si: 2, no: 0 },\n};\nconst CORTES = { A: 5, B: 3 }; // A: 5 o más puntos · B: 3 o 4 · C: 2 o menos\n\nconst OBLIGATORIOS = ['nombres', 'apellidos', 'correo', 'celular', 'ciudad', 'cohorte', 'situacion', 'experiencia', 'financia'];\n\nconst MINUSCULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e']);\n\nfunction limpiarEspacios(valor) {\n  if (valor === undefined || valor === null) return '';\n  return String(valor).normalize('NFC').replace(/\\s+/g, ' ').trim();\n}\n\nfunction nombrePropio(valor) {\n  const limpio = limpiarEspacios(valor).toLocaleLowerCase('es-CO');\n  return limpio\n    .split(' ')\n    .map((palabra, i) => {\n      if (!palabra) return palabra;\n      if (i > 0 && MINUSCULAS.has(palabra)) return palabra;\n      return palabra\n        .split('-')\n        .map((p) => (p ? p.charAt(0).toLocaleUpperCase('es-CO') + p.slice(1) : p))\n        .join('-');\n    })\n    .join(' ');\n}\n\nfunction normalizarCorreo(valor) {\n  // Solo se quitan espacios de los extremos y se pasa a minúscula.\n  // Un espacio en medio o una coma NO se corrigen: eso sería adivinar.\n  return limpiarEspacios(valor).toLowerCase();\n}\n\nconst PATRON_CORREO = /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9_%+-])?@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z]{2,24}$/;\n\nfunction correoValido(correo) {\n  if (!PATRON_CORREO.test(correo)) return false;\n  if (correo.includes('..')) return false;\n  return correo.length <= 254;\n}\n\n// Celular colombiano: 10 dígitos que empiezan por 3, con o sin el indicativo 57.\n// Devuelve '+573000000000' o null si no es un celular colombiano.\n// Si trae «+», tiene que ser +57: un número de otro país no se convierte en uno de Colombia.\nfunction normalizarCelular(valor) {\n  const texto = limpiarEspacios(valor);\n  if (!texto) return null;\n  if (/[^0-9+()\\s.-]/.test(texto)) return null; // letras u otros signos: no se adivina\n  let digitos = texto.replace(/[^0-9+]/g, '');\n  if (digitos.indexOf('+') > 0) return null;\n  const conMas = digitos.startsWith('+');\n  digitos = digitos.replace('+', '');\n  if (conMas && !(digitos.length === 12 && digitos.startsWith('57'))) return null;\n  if (digitos.length === 12 && digitos.startsWith('57')) digitos = digitos.slice(2);\n  if (digitos.length !== 10 || !digitos.startsWith('3')) return null;\n  return '+57' + digitos;\n}\n\n// Claves de las opciones: sin tildes ni mayúsculas, para que «Sí» y «si» valgan igual.\nfunction claveOpcion(valor) {\n  return limpiarEspacios(valor).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n}\n\nfunction aceptoAutorizacion(valor) {\n  if (valor === true) return true;\n  const texto = limpiarEspacios(valor).toLowerCase();\n  return ['true', 'si', 'sí', 'on', '1', 'acepto'].includes(texto);\n}\n\nfunction calificar(datos) {\n  const puntos =\n    (PUNTOS.situacion[datos.situacion] || 0) +\n    (PUNTOS.experiencia[datos.experiencia] || 0) +\n    (PUNTOS.financia[datos.financia] || 0);\n  const letra = puntos >= CORTES.A ? 'A' : puntos >= CORTES.B ? 'B' : 'C';\n  return { letra, puntos };\n}\n\n// Huella corta y estable (FNV-1a de 32 bits, dos pasadas) para claves de la cola de revisión.\nfunction huella(texto) {\n  const pasada = (semilla) => {\n    let h = semilla >>> 0;\n    for (let i = 0; i < texto.length; i++) {\n      h ^= texto.charCodeAt(i);\n      h = Math.imul(h, 16777619) >>> 0;\n    }\n    return h.toString(16).padStart(8, '0');\n  };\n  return pasada(2166136261) + pasada(374761393);\n}\n\n// Recibe el cuerpo del formulario y la lista de códigos de cohorte vigentes.\n// Devuelve { valido, motivos, datos, calificacion, clave_solicitud }.\n// Si no hay autorización de datos, no devuelve datos personales: no se pueden guardar.\nfunction procesarSolicitud(cuerpo, codigosCohorte) {\n  const entrada = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};\n  const motivos = [];\n\n  if (!aceptoAutorizacion(entrada.autoriza_datos)) {\n    return {\n      valido: false,\n      motivos: ['sin_autorizacion'],\n      datos: null,\n      calificacion: null,\n      clave_solicitud: null,\n      clave_revision: 'sin-autorizacion-' + huella(JSON.stringify(entrada)),\n    };\n  }\n\n  const datos = {\n    nombres: nombrePropio(entrada.nombres),\n    apellidos: nombrePropio(entrada.apellidos),\n    correo: normalizarCorreo(entrada.correo),\n    celular: limpiarEspacios(entrada.celular),\n    ciudad: nombrePropio(entrada.ciudad),\n    cohorte: limpiarEspacios(entrada.cohorte).toUpperCase(),\n    situacion: claveOpcion(entrada.situacion),\n    experiencia: claveOpcion(entrada.experiencia),\n    financia: claveOpcion(entrada.financia),\n  };\n\n  for (const campo of OBLIGATORIOS) {\n    if (!datos[campo]) motivos.push('falta_' + campo);\n  }\n  if (datos.correo && !correoValido(datos.correo)) motivos.push('correo_invalido');\n  if (datos.celular) {\n    const celular = normalizarCelular(datos.celular);\n    if (celular) datos.celular = celular;\n    else motivos.push('celular_invalido');\n  }\n  if (datos.cohorte && !codigosCohorte.includes(datos.cohorte)) motivos.push('cohorte_desconocida');\n  if (datos.situacion && !OPCIONES.situacion[datos.situacion]) motivos.push('situacion_no_permitida');\n  if (datos.experiencia && !OPCIONES.experiencia[datos.experiencia]) motivos.push('experiencia_no_permitida');\n  if (datos.financia && !OPCIONES.financia[datos.financia]) motivos.push('financia_no_permitida');\n  for (const campo of ['nombres', 'apellidos', 'ciudad']) {\n    if (datos[campo] && (datos[campo].length > 80 || /[<>{}=;]/.test(datos[campo]))) motivos.push(campo + '_no_permitido');\n  }\n\n  const valido = motivos.length === 0;\n  return {\n    valido,\n    motivos,\n    datos,\n    calificacion: valido ? calificar(datos) : null,\n    clave_solicitud: valido ? datos.correo + '|' + datos.cohorte : null,\n    clave_revision: valido ? null : 'rev-' + huella(JSON.stringify(datos)),\n  };\n}\n\n// Texto que entiende una persona para cada motivo de revisión.\nconst TEXTO_MOTIVO = {\n  sin_autorizacion: 'No aceptó la autorización de tratamiento de datos.',\n  correo_invalido: 'El correo no tiene un formato válido.',\n  celular_invalido: 'El celular no es un celular colombiano de 10 dígitos que empiece por 3.',\n  cohorte_desconocida: 'La cohorte no existe.',\n  cohorte_sin_cupo: 'La cohorte elegida ya no tiene cupos.',\n  error_tecnico: 'Falló un servicio externo después de los reintentos.',\n};\n\nfunction textoMotivo(motivo) {\n  if (TEXTO_MOTIVO[motivo]) return TEXTO_MOTIVO[motivo];\n  if (motivo.startsWith('falta_')) return 'Falta el campo «' + motivo.slice(6) + '».';\n  return 'Valor no permitido: ' + motivo.replace(/_no_permitid[oa]$/, '') + '.';\n}\n// ---- fin de src/reglas.js ----\n\n// ---- código del nodo ----\nconst cuerpo = $input.first().json.body || {};\nconst codigos = CONFIG.cohortes.map((c) => c.codigo);\nconst resultado = procesarSolicitud(cuerpo, codigos);\nreturn [{ json: { ...resultado, recibida: new Date().toISOString() } }];\n"
+      },
+      "id": "916c76c5-5749-4791-a703-8840180874b6",
+      "name": "Validar y normalizar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5d301419-28f2-4406-a969-21606de9f3d1",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7a3a18b9-36fd-4f45-afac-dea1b2d9031e",
+      "name": "¿Datos válidos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/reglas.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Reglas de negocio del embudo de admisión: validar, normalizar y calificar.\n// Este archivo es la única fuente de estas reglas. scripts/construir_flujos.mjs\n// lo copia dentro de los nodos Code de n8n, y pruebas/reglas.test.mjs lo prueba.\n// No usa require ni nada de Node: tiene que correr igual dentro de n8n.\n\nconst OPCIONES = {\n  situacion: {\n    empresario: 'Empresario o emprendedor',\n    empleado: 'Empleado en comercio exterior o logística',\n    estudiante: 'Estudiante',\n    otro: 'Otra situación',\n  },\n  experiencia: {\n    ninguna: 'Ninguna',\n    menos_1: 'Menos de 1 año',\n    de_1_a_3: 'De 1 a 3 años',\n    mas_3: 'Más de 3 años',\n  },\n  financia: { si: 'Sí', no: 'No' },\n};\n\n// Calificación con puntos visibles. Nada de IA: cualquiera puede rehacer la cuenta.\nconst PUNTOS = {\n  situacion: { empresario: 3, empleado: 3, estudiante: 1, otro: 0 },\n  experiencia: { mas_3: 3, de_1_a_3: 2, menos_1: 1, ninguna: 0 },\n  financia: { si: 2, no: 0 },\n};\nconst CORTES = { A: 5, B: 3 }; // A: 5 o más puntos · B: 3 o 4 · C: 2 o menos\n\nconst OBLIGATORIOS = ['nombres', 'apellidos', 'correo', 'celular', 'ciudad', 'cohorte', 'situacion', 'experiencia', 'financia'];\n\nconst MINUSCULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e']);\n\nfunction limpiarEspacios(valor) {\n  if (valor === undefined || valor === null) return '';\n  return String(valor).normalize('NFC').replace(/\\s+/g, ' ').trim();\n}\n\nfunction nombrePropio(valor) {\n  const limpio = limpiarEspacios(valor).toLocaleLowerCase('es-CO');\n  return limpio\n    .split(' ')\n    .map((palabra, i) => {\n      if (!palabra) return palabra;\n      if (i > 0 && MINUSCULAS.has(palabra)) return palabra;\n      return palabra\n        .split('-')\n        .map((p) => (p ? p.charAt(0).toLocaleUpperCase('es-CO') + p.slice(1) : p))\n        .join('-');\n    })\n    .join(' ');\n}\n\nfunction normalizarCorreo(valor) {\n  // Solo se quitan espacios de los extremos y se pasa a minúscula.\n  // Un espacio en medio o una coma NO se corrigen: eso sería adivinar.\n  return limpiarEspacios(valor).toLowerCase();\n}\n\nconst PATRON_CORREO = /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9_%+-])?@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z]{2,24}$/;\n\nfunction correoValido(correo) {\n  if (!PATRON_CORREO.test(correo)) return false;\n  if (correo.includes('..')) return false;\n  return correo.length <= 254;\n}\n\n// Celular colombiano: 10 dígitos que empiezan por 3, con o sin el indicativo 57.\n// Devuelve '+573000000000' o null si no es un celular colombiano.\n// Si trae «+», tiene que ser +57: un número de otro país no se convierte en uno de Colombia.\nfunction normalizarCelular(valor) {\n  const texto = limpiarEspacios(valor);\n  if (!texto) return null;\n  if (/[^0-9+()\\s.-]/.test(texto)) return null; // letras u otros signos: no se adivina\n  let digitos = texto.replace(/[^0-9+]/g, '');\n  if (digitos.indexOf('+') > 0) return null;\n  const conMas = digitos.startsWith('+');\n  digitos = digitos.replace('+', '');\n  if (conMas && !(digitos.length === 12 && digitos.startsWith('57'))) return null;\n  if (digitos.length === 12 && digitos.startsWith('57')) digitos = digitos.slice(2);\n  if (digitos.length !== 10 || !digitos.startsWith('3')) return null;\n  return '+57' + digitos;\n}\n\n// Claves de las opciones: sin tildes ni mayúsculas, para que «Sí» y «si» valgan igual.\nfunction claveOpcion(valor) {\n  return limpiarEspacios(valor).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n}\n\nfunction aceptoAutorizacion(valor) {\n  if (valor === true) return true;\n  const texto = limpiarEspacios(valor).toLowerCase();\n  return ['true', 'si', 'sí', 'on', '1', 'acepto'].includes(texto);\n}\n\nfunction calificar(datos) {\n  const puntos =\n    (PUNTOS.situacion[datos.situacion] || 0) +\n    (PUNTOS.experiencia[datos.experiencia] || 0) +\n    (PUNTOS.financia[datos.financia] || 0);\n  const letra = puntos >= CORTES.A ? 'A' : puntos >= CORTES.B ? 'B' : 'C';\n  return { letra, puntos };\n}\n\n// Huella corta y estable (FNV-1a de 32 bits, dos pasadas) para claves de la cola de revisión.\nfunction huella(texto) {\n  const pasada = (semilla) => {\n    let h = semilla >>> 0;\n    for (let i = 0; i < texto.length; i++) {\n      h ^= texto.charCodeAt(i);\n      h = Math.imul(h, 16777619) >>> 0;\n    }\n    return h.toString(16).padStart(8, '0');\n  };\n  return pasada(2166136261) + pasada(374761393);\n}\n\n// Recibe el cuerpo del formulario y la lista de códigos de cohorte vigentes.\n// Devuelve { valido, motivos, datos, calificacion, clave_solicitud }.\n// Si no hay autorización de datos, no devuelve datos personales: no se pueden guardar.\nfunction procesarSolicitud(cuerpo, codigosCohorte) {\n  const entrada = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};\n  const motivos = [];\n\n  if (!aceptoAutorizacion(entrada.autoriza_datos)) {\n    return {\n      valido: false,\n      motivos: ['sin_autorizacion'],\n      datos: null,\n      calificacion: null,\n      clave_solicitud: null,\n      clave_revision: 'sin-autorizacion-' + huella(JSON.stringify(entrada)),\n    };\n  }\n\n  const datos = {\n    nombres: nombrePropio(entrada.nombres),\n    apellidos: nombrePropio(entrada.apellidos),\n    correo: normalizarCorreo(entrada.correo),\n    celular: limpiarEspacios(entrada.celular),\n    ciudad: nombrePropio(entrada.ciudad),\n    cohorte: limpiarEspacios(entrada.cohorte).toUpperCase(),\n    situacion: claveOpcion(entrada.situacion),\n    experiencia: claveOpcion(entrada.experiencia),\n    financia: claveOpcion(entrada.financia),\n  };\n\n  for (const campo of OBLIGATORIOS) {\n    if (!datos[campo]) motivos.push('falta_' + campo);\n  }\n  if (datos.correo && !correoValido(datos.correo)) motivos.push('correo_invalido');\n  if (datos.celular) {\n    const celular = normalizarCelular(datos.celular);\n    if (celular) datos.celular = celular;\n    else motivos.push('celular_invalido');\n  }\n  if (datos.cohorte && !codigosCohorte.includes(datos.cohorte)) motivos.push('cohorte_desconocida');\n  if (datos.situacion && !OPCIONES.situacion[datos.situacion]) motivos.push('situacion_no_permitida');\n  if (datos.experiencia && !OPCIONES.experiencia[datos.experiencia]) motivos.push('experiencia_no_permitida');\n  if (datos.financia && !OPCIONES.financia[datos.financia]) motivos.push('financia_no_permitida');\n  for (const campo of ['nombres', 'apellidos', 'ciudad']) {\n    if (datos[campo] && (datos[campo].length > 80 || /[<>{}=;]/.test(datos[campo]))) motivos.push(campo + '_no_permitido');\n  }\n\n  const valido = motivos.length === 0;\n  return {\n    valido,\n    motivos,\n    datos,\n    calificacion: valido ? calificar(datos) : null,\n    clave_solicitud: valido ? datos.correo + '|' + datos.cohorte : null,\n    clave_revision: valido ? null : 'rev-' + huella(JSON.stringify(datos)),\n  };\n}\n\n// Texto que entiende una persona para cada motivo de revisión.\nconst TEXTO_MOTIVO = {\n  sin_autorizacion: 'No aceptó la autorización de tratamiento de datos.',\n  correo_invalido: 'El correo no tiene un formato válido.',\n  celular_invalido: 'El celular no es un celular colombiano de 10 dígitos que empiece por 3.',\n  cohorte_desconocida: 'La cohorte no existe.',\n  cohorte_sin_cupo: 'La cohorte elegida ya no tiene cupos.',\n  error_tecnico: 'Falló un servicio externo después de los reintentos.',\n};\n\nfunction textoMotivo(motivo) {\n  if (TEXTO_MOTIVO[motivo]) return TEXTO_MOTIVO[motivo];\n  if (motivo.startsWith('falta_')) return 'Falta el campo «' + motivo.slice(6) + '».';\n  return 'Valor no permitido: ' + motivo.replace(/_no_permitid[oa]$/, '') + '.';\n}\n// ---- fin de src/reglas.js ----\n\n// ---- código del nodo ----\nconst v = $input.first().json;\nconst motivos = v.motivos || [];\nconst sinAutorizacion = motivos.includes('sin_autorizacion');\nconst fila = {\n  Clave: v.clave_revision,\n  Motivo: motivos.join(', '),\n  Detalle: motivos.map(textoMotivo).join(' '),\n  Correo: sinAutorizacion ? '' : (v.datos && v.datos.correo) || '',\n  Datos: sinAutorizacion ? 'No se guardan datos personales: no hubo autorización.' : JSON.stringify(v.datos),\n  Recibida: v.recibida,\n  Estado: 'Pendiente',\n};\nreturn [{ json: { fila } }];\n"
+      },
+      "id": "36fbc9c9-0516-4789-a778-944addfb0be7",
+      "name": "Preparar revisión",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/reglas.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Reglas de negocio del embudo de admisión: validar, normalizar y calificar.\n// Este archivo es la única fuente de estas reglas. scripts/construir_flujos.mjs\n// lo copia dentro de los nodos Code de n8n, y pruebas/reglas.test.mjs lo prueba.\n// No usa require ni nada de Node: tiene que correr igual dentro de n8n.\n\nconst OPCIONES = {\n  situacion: {\n    empresario: 'Empresario o emprendedor',\n    empleado: 'Empleado en comercio exterior o logística',\n    estudiante: 'Estudiante',\n    otro: 'Otra situación',\n  },\n  experiencia: {\n    ninguna: 'Ninguna',\n    menos_1: 'Menos de 1 año',\n    de_1_a_3: 'De 1 a 3 años',\n    mas_3: 'Más de 3 años',\n  },\n  financia: { si: 'Sí', no: 'No' },\n};\n\n// Calificación con puntos visibles. Nada de IA: cualquiera puede rehacer la cuenta.\nconst PUNTOS = {\n  situacion: { empresario: 3, empleado: 3, estudiante: 1, otro: 0 },\n  experiencia: { mas_3: 3, de_1_a_3: 2, menos_1: 1, ninguna: 0 },\n  financia: { si: 2, no: 0 },\n};\nconst CORTES = { A: 5, B: 3 }; // A: 5 o más puntos · B: 3 o 4 · C: 2 o menos\n\nconst OBLIGATORIOS = ['nombres', 'apellidos', 'correo', 'celular', 'ciudad', 'cohorte', 'situacion', 'experiencia', 'financia'];\n\nconst MINUSCULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e']);\n\nfunction limpiarEspacios(valor) {\n  if (valor === undefined || valor === null) return '';\n  return String(valor).normalize('NFC').replace(/\\s+/g, ' ').trim();\n}\n\nfunction nombrePropio(valor) {\n  const limpio = limpiarEspacios(valor).toLocaleLowerCase('es-CO');\n  return limpio\n    .split(' ')\n    .map((palabra, i) => {\n      if (!palabra) return palabra;\n      if (i > 0 && MINUSCULAS.has(palabra)) return palabra;\n      return palabra\n        .split('-')\n        .map((p) => (p ? p.charAt(0).toLocaleUpperCase('es-CO') + p.slice(1) : p))\n        .join('-');\n    })\n    .join(' ');\n}\n\nfunction normalizarCorreo(valor) {\n  // Solo se quitan espacios de los extremos y se pasa a minúscula.\n  // Un espacio en medio o una coma NO se corrigen: eso sería adivinar.\n  return limpiarEspacios(valor).toLowerCase();\n}\n\nconst PATRON_CORREO = /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9_%+-])?@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z]{2,24}$/;\n\nfunction correoValido(correo) {\n  if (!PATRON_CORREO.test(correo)) return false;\n  if (correo.includes('..')) return false;\n  return correo.length <= 254;\n}\n\n// Celular colombiano: 10 dígitos que empiezan por 3, con o sin el indicativo 57.\n// Devuelve '+573000000000' o null si no es un celular colombiano.\n// Si trae «+», tiene que ser +57: un número de otro país no se convierte en uno de Colombia.\nfunction normalizarCelular(valor) {\n  const texto = limpiarEspacios(valor);\n  if (!texto) return null;\n  if (/[^0-9+()\\s.-]/.test(texto)) return null; // letras u otros signos: no se adivina\n  let digitos = texto.replace(/[^0-9+]/g, '');\n  if (digitos.indexOf('+') > 0) return null;\n  const conMas = digitos.startsWith('+');\n  digitos = digitos.replace('+', '');\n  if (conMas && !(digitos.length === 12 && digitos.startsWith('57'))) return null;\n  if (digitos.length === 12 && digitos.startsWith('57')) digitos = digitos.slice(2);\n  if (digitos.length !== 10 || !digitos.startsWith('3')) return null;\n  return '+57' + digitos;\n}\n\n// Claves de las opciones: sin tildes ni mayúsculas, para que «Sí» y «si» valgan igual.\nfunction claveOpcion(valor) {\n  return limpiarEspacios(valor).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n}\n\nfunction aceptoAutorizacion(valor) {\n  if (valor === true) return true;\n  const texto = limpiarEspacios(valor).toLowerCase();\n  return ['true', 'si', 'sí', 'on', '1', 'acepto'].includes(texto);\n}\n\nfunction calificar(datos) {\n  const puntos =\n    (PUNTOS.situacion[datos.situacion] || 0) +\n    (PUNTOS.experiencia[datos.experiencia] || 0) +\n    (PUNTOS.financia[datos.financia] || 0);\n  const letra = puntos >= CORTES.A ? 'A' : puntos >= CORTES.B ? 'B' : 'C';\n  return { letra, puntos };\n}\n\n// Huella corta y estable (FNV-1a de 32 bits, dos pasadas) para claves de la cola de revisión.\nfunction huella(texto) {\n  const pasada = (semilla) => {\n    let h = semilla >>> 0;\n    for (let i = 0; i < texto.length; i++) {\n      h ^= texto.charCodeAt(i);\n      h = Math.imul(h, 16777619) >>> 0;\n    }\n    return h.toString(16).padStart(8, '0');\n  };\n  return pasada(2166136261) + pasada(374761393);\n}\n\n// Recibe el cuerpo del formulario y la lista de códigos de cohorte vigentes.\n// Devuelve { valido, motivos, datos, calificacion, clave_solicitud }.\n// Si no hay autorización de datos, no devuelve datos personales: no se pueden guardar.\nfunction procesarSolicitud(cuerpo, codigosCohorte) {\n  const entrada = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};\n  const motivos = [];\n\n  if (!aceptoAutorizacion(entrada.autoriza_datos)) {\n    return {\n      valido: false,\n      motivos: ['sin_autorizacion'],\n      datos: null,\n      calificacion: null,\n      clave_solicitud: null,\n      clave_revision: 'sin-autorizacion-' + huella(JSON.stringify(entrada)),\n    };\n  }\n\n  const datos = {\n    nombres: nombrePropio(entrada.nombres),\n    apellidos: nombrePropio(entrada.apellidos),\n    correo: normalizarCorreo(entrada.correo),\n    celular: limpiarEspacios(entrada.celular),\n    ciudad: nombrePropio(entrada.ciudad),\n    cohorte: limpiarEspacios(entrada.cohorte).toUpperCase(),\n    situacion: claveOpcion(entrada.situacion),\n    experiencia: claveOpcion(entrada.experiencia),\n    financia: claveOpcion(entrada.financia),\n  };\n\n  for (const campo of OBLIGATORIOS) {\n    if (!datos[campo]) motivos.push('falta_' + campo);\n  }\n  if (datos.correo && !correoValido(datos.correo)) motivos.push('correo_invalido');\n  if (datos.celular) {\n    const celular = normalizarCelular(datos.celular);\n    if (celular) datos.celular = celular;\n    else motivos.push('celular_invalido');\n  }\n  if (datos.cohorte && !codigosCohorte.includes(datos.cohorte)) motivos.push('cohorte_desconocida');\n  if (datos.situacion && !OPCIONES.situacion[datos.situacion]) motivos.push('situacion_no_permitida');\n  if (datos.experiencia && !OPCIONES.experiencia[datos.experiencia]) motivos.push('experiencia_no_permitida');\n  if (datos.financia && !OPCIONES.financia[datos.financia]) motivos.push('financia_no_permitida');\n  for (const campo of ['nombres', 'apellidos', 'ciudad']) {\n    if (datos[campo] && (datos[campo].length > 80 || /[<>{}=;]/.test(datos[campo]))) motivos.push(campo + '_no_permitido');\n  }\n\n  const valido = motivos.length === 0;\n  return {\n    valido,\n    motivos,\n    datos,\n    calificacion: valido ? calificar(datos) : null,\n    clave_solicitud: valido ? datos.correo + '|' + datos.cohorte : null,\n    clave_revision: valido ? null : 'rev-' + huella(JSON.stringify(datos)),\n  };\n}\n\n// Texto que entiende una persona para cada motivo de revisión.\nconst TEXTO_MOTIVO = {\n  sin_autorizacion: 'No aceptó la autorización de tratamiento de datos.',\n  correo_invalido: 'El correo no tiene un formato válido.',\n  celular_invalido: 'El celular no es un celular colombiano de 10 dígitos que empiece por 3.',\n  cohorte_desconocida: 'La cohorte no existe.',\n  cohorte_sin_cupo: 'La cohorte elegida ya no tiene cupos.',\n  error_tecnico: 'Falló un servicio externo después de los reintentos.',\n};\n\nfunction textoMotivo(motivo) {\n  if (TEXTO_MOTIVO[motivo]) return TEXTO_MOTIVO[motivo];\n  if (motivo.startsWith('falta_')) return 'Falta el campo «' + motivo.slice(6) + '».';\n  return 'Valor no permitido: ' + motivo.replace(/_no_permitid[oa]$/, '') + '.';\n}\n// ---- fin de src/reglas.js ----\n\n// ---- código del nodo ----\nconst error = $input.first().json.error || $input.first().json;\nlet ctx = {};\nfor (const nombre of ['Negocio listo', 'Contacto listo', 'Revisar cupo', 'Validar y normalizar']) {\n  if ($(nombre).isExecuted) { ctx = $(nombre).first(0).json; break; }\n}\nconst datos = ctx.datos || {};\nconst hoy = new Date().toISOString().slice(0, 10);\nconst mensaje = typeof error === 'string' ? error : (error.message || JSON.stringify(error)).slice(0, 500);\nconst fila = {\n  Clave: 'error-' + huella((ctx.clave_solicitud || JSON.stringify(datos)) + '|' + hoy),\n  Motivo: 'error_tecnico',\n  Detalle: textoMotivo('error_tecnico') + ' Nodo: ' + $prevNode.name + '. ' + mensaje,\n  Correo: datos.correo || '',\n  Datos: JSON.stringify(datos),\n  Recibida: ctx.recibida || new Date().toISOString(),\n  Estado: 'Pendiente',\n};\nreturn [{ json: { fila } }];\n"
+      },
+      "id": "505147d4-7cdf-4e5b-a424-88d0f70b0eee",
+      "name": "Fallo técnico",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        940
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.AIRTABLE_BASE_URL }}/v0/{{ $env.AIRTABLE_BASE_ID }}/Revision_manual",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.AIRTABLE_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ performUpsert: { fieldsToMergeOn: [\"Clave\"] }, typecast: true, records: [{ fields: $json.fila }] }) }}"
+      },
+      "id": "2dce340b-7481-4c41-a261-0ea43fdefce7",
+      "name": "Airtable: cola de revisión",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        820
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/reglas.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Reglas de negocio del embudo de admisión: validar, normalizar y calificar.\n// Este archivo es la única fuente de estas reglas. scripts/construir_flujos.mjs\n// lo copia dentro de los nodos Code de n8n, y pruebas/reglas.test.mjs lo prueba.\n// No usa require ni nada de Node: tiene que correr igual dentro de n8n.\n\nconst OPCIONES = {\n  situacion: {\n    empresario: 'Empresario o emprendedor',\n    empleado: 'Empleado en comercio exterior o logística',\n    estudiante: 'Estudiante',\n    otro: 'Otra situación',\n  },\n  experiencia: {\n    ninguna: 'Ninguna',\n    menos_1: 'Menos de 1 año',\n    de_1_a_3: 'De 1 a 3 años',\n    mas_3: 'Más de 3 años',\n  },\n  financia: { si: 'Sí', no: 'No' },\n};\n\n// Calificación con puntos visibles. Nada de IA: cualquiera puede rehacer la cuenta.\nconst PUNTOS = {\n  situacion: { empresario: 3, empleado: 3, estudiante: 1, otro: 0 },\n  experiencia: { mas_3: 3, de_1_a_3: 2, menos_1: 1, ninguna: 0 },\n  financia: { si: 2, no: 0 },\n};\nconst CORTES = { A: 5, B: 3 }; // A: 5 o más puntos · B: 3 o 4 · C: 2 o menos\n\nconst OBLIGATORIOS = ['nombres', 'apellidos', 'correo', 'celular', 'ciudad', 'cohorte', 'situacion', 'experiencia', 'financia'];\n\nconst MINUSCULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e']);\n\nfunction limpiarEspacios(valor) {\n  if (valor === undefined || valor === null) return '';\n  return String(valor).normalize('NFC').replace(/\\s+/g, ' ').trim();\n}\n\nfunction nombrePropio(valor) {\n  const limpio = limpiarEspacios(valor).toLocaleLowerCase('es-CO');\n  return limpio\n    .split(' ')\n    .map((palabra, i) => {\n      if (!palabra) return palabra;\n      if (i > 0 && MINUSCULAS.has(palabra)) return palabra;\n      return palabra\n        .split('-')\n        .map((p) => (p ? p.charAt(0).toLocaleUpperCase('es-CO') + p.slice(1) : p))\n        .join('-');\n    })\n    .join(' ');\n}\n\nfunction normalizarCorreo(valor) {\n  // Solo se quitan espacios de los extremos y se pasa a minúscula.\n  // Un espacio en medio o una coma NO se corrigen: eso sería adivinar.\n  return limpiarEspacios(valor).toLowerCase();\n}\n\nconst PATRON_CORREO = /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9_%+-])?@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z]{2,24}$/;\n\nfunction correoValido(correo) {\n  if (!PATRON_CORREO.test(correo)) return false;\n  if (correo.includes('..')) return false;\n  return correo.length <= 254;\n}\n\n// Celular colombiano: 10 dígitos que empiezan por 3, con o sin el indicativo 57.\n// Devuelve '+573000000000' o null si no es un celular colombiano.\n// Si trae «+», tiene que ser +57: un número de otro país no se convierte en uno de Colombia.\nfunction normalizarCelular(valor) {\n  const texto = limpiarEspacios(valor);\n  if (!texto) return null;\n  if (/[^0-9+()\\s.-]/.test(texto)) return null; // letras u otros signos: no se adivina\n  let digitos = texto.replace(/[^0-9+]/g, '');\n  if (digitos.indexOf('+') > 0) return null;\n  const conMas = digitos.startsWith('+');\n  digitos = digitos.replace('+', '');\n  if (conMas && !(digitos.length === 12 && digitos.startsWith('57'))) return null;\n  if (digitos.length === 12 && digitos.startsWith('57')) digitos = digitos.slice(2);\n  if (digitos.length !== 10 || !digitos.startsWith('3')) return null;\n  return '+57' + digitos;\n}\n\n// Claves de las opciones: sin tildes ni mayúsculas, para que «Sí» y «si» valgan igual.\nfunction claveOpcion(valor) {\n  return limpiarEspacios(valor).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n}\n\nfunction aceptoAutorizacion(valor) {\n  if (valor === true) return true;\n  const texto = limpiarEspacios(valor).toLowerCase();\n  return ['true', 'si', 'sí', 'on', '1', 'acepto'].includes(texto);\n}\n\nfunction calificar(datos) {\n  const puntos =\n    (PUNTOS.situacion[datos.situacion] || 0) +\n    (PUNTOS.experiencia[datos.experiencia] || 0) +\n    (PUNTOS.financia[datos.financia] || 0);\n  const letra = puntos >= CORTES.A ? 'A' : puntos >= CORTES.B ? 'B' : 'C';\n  return { letra, puntos };\n}\n\n// Huella corta y estable (FNV-1a de 32 bits, dos pasadas) para claves de la cola de revisión.\nfunction huella(texto) {\n  const pasada = (semilla) => {\n    let h = semilla >>> 0;\n    for (let i = 0; i < texto.length; i++) {\n      h ^= texto.charCodeAt(i);\n      h = Math.imul(h, 16777619) >>> 0;\n    }\n    return h.toString(16).padStart(8, '0');\n  };\n  return pasada(2166136261) + pasada(374761393);\n}\n\n// Recibe el cuerpo del formulario y la lista de códigos de cohorte vigentes.\n// Devuelve { valido, motivos, datos, calificacion, clave_solicitud }.\n// Si no hay autorización de datos, no devuelve datos personales: no se pueden guardar.\nfunction procesarSolicitud(cuerpo, codigosCohorte) {\n  const entrada = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};\n  const motivos = [];\n\n  if (!aceptoAutorizacion(entrada.autoriza_datos)) {\n    return {\n      valido: false,\n      motivos: ['sin_autorizacion'],\n      datos: null,\n      calificacion: null,\n      clave_solicitud: null,\n      clave_revision: 'sin-autorizacion-' + huella(JSON.stringify(entrada)),\n    };\n  }\n\n  const datos = {\n    nombres: nombrePropio(entrada.nombres),\n    apellidos: nombrePropio(entrada.apellidos),\n    correo: normalizarCorreo(entrada.correo),\n    celular: limpiarEspacios(entrada.celular),\n    ciudad: nombrePropio(entrada.ciudad),\n    cohorte: limpiarEspacios(entrada.cohorte).toUpperCase(),\n    situacion: claveOpcion(entrada.situacion),\n    experiencia: claveOpcion(entrada.experiencia),\n    financia: claveOpcion(entrada.financia),\n  };\n\n  for (const campo of OBLIGATORIOS) {\n    if (!datos[campo]) motivos.push('falta_' + campo);\n  }\n  if (datos.correo && !correoValido(datos.correo)) motivos.push('correo_invalido');\n  if (datos.celular) {\n    const celular = normalizarCelular(datos.celular);\n    if (celular) datos.celular = celular;\n    else motivos.push('celular_invalido');\n  }\n  if (datos.cohorte && !codigosCohorte.includes(datos.cohorte)) motivos.push('cohorte_desconocida');\n  if (datos.situacion && !OPCIONES.situacion[datos.situacion]) motivos.push('situacion_no_permitida');\n  if (datos.experiencia && !OPCIONES.experiencia[datos.experiencia]) motivos.push('experiencia_no_permitida');\n  if (datos.financia && !OPCIONES.financia[datos.financia]) motivos.push('financia_no_permitida');\n  for (const campo of ['nombres', 'apellidos', 'ciudad']) {\n    if (datos[campo] && (datos[campo].length > 80 || /[<>{}=;]/.test(datos[campo]))) motivos.push(campo + '_no_permitido');\n  }\n\n  const valido = motivos.length === 0;\n  return {\n    valido,\n    motivos,\n    datos,\n    calificacion: valido ? calificar(datos) : null,\n    clave_solicitud: valido ? datos.correo + '|' + datos.cohorte : null,\n    clave_revision: valido ? null : 'rev-' + huella(JSON.stringify(datos)),\n  };\n}\n\n// Texto que entiende una persona para cada motivo de revisión.\nconst TEXTO_MOTIVO = {\n  sin_autorizacion: 'No aceptó la autorización de tratamiento de datos.',\n  correo_invalido: 'El correo no tiene un formato válido.',\n  celular_invalido: 'El celular no es un celular colombiano de 10 dígitos que empiece por 3.',\n  cohorte_desconocida: 'La cohorte no existe.',\n  cohorte_sin_cupo: 'La cohorte elegida ya no tiene cupos.',\n  error_tecnico: 'Falló un servicio externo después de los reintentos.',\n};\n\nfunction textoMotivo(motivo) {\n  if (TEXTO_MOTIVO[motivo]) return TEXTO_MOTIVO[motivo];\n  if (motivo.startsWith('falta_')) return 'Falta el campo «' + motivo.slice(6) + '».';\n  return 'Valor no permitido: ' + motivo.replace(/_no_permitid[oa]$/, '') + '.';\n}\n// ---- fin de src/reglas.js ----\n\n// ---- código del nodo ----\nconst registro = ($input.first().json.records || [])[0] || { fields: {} };\nconst motivos = String(registro.fields.Motivo || '').split(', ').filter(Boolean);\nreturn [{ json: { respuesta: { estado: 'en_revision', codigo: 202, motivos, mensajes: motivos.map(textoMotivo) } } }];\n"
+      },
+      "id": "a2eb0844-7e85-4f91-a2ef-461924bb3259",
+      "name": "Respuesta: en revisión",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n\n// ---- código del nodo ----\nreturn [{ json: { respuesta: { estado: 'error', codigo: 500, mensajes: ['No pudimos registrar la solicitud. Intenta de nuevo en unos minutos.'] } } }];\n"
+      },
+      "id": "a2f4b516-092c-4ea2-aa3d-6ae3d7b26c97",
+      "name": "Respuesta: error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.AIRTABLE_BASE_URL }}/v0/{{ $env.AIRTABLE_BASE_ID }}/Cohortes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.AIRTABLE_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filterByFormula",
+              "value": "={{ \"{Codigo}='\" + $json.datos.cohorte.replace(/[\\\\']/g, '') + \"'\" }}"
+            },
+            {
+              "name": "maxRecords",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "id": "5af0cb65-6758-477b-ac1f-d63379ff5bf6",
+      "name": "Airtable: buscar cohorte",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.AIRTABLE_BASE_URL }}/v0/{{ $env.AIRTABLE_BASE_ID }}/Aspirantes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.AIRTABLE_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filterByFormula",
+              "value": "={{ \"{Solicitud}='\" + $('Validar y normalizar').first().json.clave_solicitud.replace(/[\\\\']/g, '') + \"'\" }}"
+            },
+            {
+              "name": "maxRecords",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "id": "b33c05b4-b7f5-4f9f-af8a-23ce6a9e7b6e",
+      "name": "Airtable: buscar aspirante",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/reglas.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Reglas de negocio del embudo de admisión: validar, normalizar y calificar.\n// Este archivo es la única fuente de estas reglas. scripts/construir_flujos.mjs\n// lo copia dentro de los nodos Code de n8n, y pruebas/reglas.test.mjs lo prueba.\n// No usa require ni nada de Node: tiene que correr igual dentro de n8n.\n\nconst OPCIONES = {\n  situacion: {\n    empresario: 'Empresario o emprendedor',\n    empleado: 'Empleado en comercio exterior o logística',\n    estudiante: 'Estudiante',\n    otro: 'Otra situación',\n  },\n  experiencia: {\n    ninguna: 'Ninguna',\n    menos_1: 'Menos de 1 año',\n    de_1_a_3: 'De 1 a 3 años',\n    mas_3: 'Más de 3 años',\n  },\n  financia: { si: 'Sí', no: 'No' },\n};\n\n// Calificación con puntos visibles. Nada de IA: cualquiera puede rehacer la cuenta.\nconst PUNTOS = {\n  situacion: { empresario: 3, empleado: 3, estudiante: 1, otro: 0 },\n  experiencia: { mas_3: 3, de_1_a_3: 2, menos_1: 1, ninguna: 0 },\n  financia: { si: 2, no: 0 },\n};\nconst CORTES = { A: 5, B: 3 }; // A: 5 o más puntos · B: 3 o 4 · C: 2 o menos\n\nconst OBLIGATORIOS = ['nombres', 'apellidos', 'correo', 'celular', 'ciudad', 'cohorte', 'situacion', 'experiencia', 'financia'];\n\nconst MINUSCULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e']);\n\nfunction limpiarEspacios(valor) {\n  if (valor === undefined || valor === null) return '';\n  return String(valor).normalize('NFC').replace(/\\s+/g, ' ').trim();\n}\n\nfunction nombrePropio(valor) {\n  const limpio = limpiarEspacios(valor).toLocaleLowerCase('es-CO');\n  return limpio\n    .split(' ')\n    .map((palabra, i) => {\n      if (!palabra) return palabra;\n      if (i > 0 && MINUSCULAS.has(palabra)) return palabra;\n      return palabra\n        .split('-')\n        .map((p) => (p ? p.charAt(0).toLocaleUpperCase('es-CO') + p.slice(1) : p))\n        .join('-');\n    })\n    .join(' ');\n}\n\nfunction normalizarCorreo(valor) {\n  // Solo se quitan espacios de los extremos y se pasa a minúscula.\n  // Un espacio en medio o una coma NO se corrigen: eso sería adivinar.\n  return limpiarEspacios(valor).toLowerCase();\n}\n\nconst PATRON_CORREO = /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9_%+-])?@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z]{2,24}$/;\n\nfunction correoValido(correo) {\n  if (!PATRON_CORREO.test(correo)) return false;\n  if (correo.includes('..')) return false;\n  return correo.length <= 254;\n}\n\n// Celular colombiano: 10 dígitos que empiezan por 3, con o sin el indicativo 57.\n// Devuelve '+573000000000' o null si no es un celular colombiano.\n// Si trae «+», tiene que ser +57: un número de otro país no se convierte en uno de Colombia.\nfunction normalizarCelular(valor) {\n  const texto = limpiarEspacios(valor);\n  if (!texto) return null;\n  if (/[^0-9+()\\s.-]/.test(texto)) return null; // letras u otros signos: no se adivina\n  let digitos = texto.replace(/[^0-9+]/g, '');\n  if (digitos.indexOf('+') > 0) return null;\n  const conMas = digitos.startsWith('+');\n  digitos = digitos.replace('+', '');\n  if (conMas && !(digitos.length === 12 && digitos.startsWith('57'))) return null;\n  if (digitos.length === 12 && digitos.startsWith('57')) digitos = digitos.slice(2);\n  if (digitos.length !== 10 || !digitos.startsWith('3')) return null;\n  return '+57' + digitos;\n}\n\n// Claves de las opciones: sin tildes ni mayúsculas, para que «Sí» y «si» valgan igual.\nfunction claveOpcion(valor) {\n  return limpiarEspacios(valor).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n}\n\nfunction aceptoAutorizacion(valor) {\n  if (valor === true) return true;\n  const texto = limpiarEspacios(valor).toLowerCase();\n  return ['true', 'si', 'sí', 'on', '1', 'acepto'].includes(texto);\n}\n\nfunction calificar(datos) {\n  const puntos =\n    (PUNTOS.situacion[datos.situacion] || 0) +\n    (PUNTOS.experiencia[datos.experiencia] || 0) +\n    (PUNTOS.financia[datos.financia] || 0);\n  const letra = puntos >= CORTES.A ? 'A' : puntos >= CORTES.B ? 'B' : 'C';\n  return { letra, puntos };\n}\n\n// Huella corta y estable (FNV-1a de 32 bits, dos pasadas) para claves de la cola de revisión.\nfunction huella(texto) {\n  const pasada = (semilla) => {\n    let h = semilla >>> 0;\n    for (let i = 0; i < texto.length; i++) {\n      h ^= texto.charCodeAt(i);\n      h = Math.imul(h, 16777619) >>> 0;\n    }\n    return h.toString(16).padStart(8, '0');\n  };\n  return pasada(2166136261) + pasada(374761393);\n}\n\n// Recibe el cuerpo del formulario y la lista de códigos de cohorte vigentes.\n// Devuelve { valido, motivos, datos, calificacion, clave_solicitud }.\n// Si no hay autorización de datos, no devuelve datos personales: no se pueden guardar.\nfunction procesarSolicitud(cuerpo, codigosCohorte) {\n  const entrada = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};\n  const motivos = [];\n\n  if (!aceptoAutorizacion(entrada.autoriza_datos)) {\n    return {\n      valido: false,\n      motivos: ['sin_autorizacion'],\n      datos: null,\n      calificacion: null,\n      clave_solicitud: null,\n      clave_revision: 'sin-autorizacion-' + huella(JSON.stringify(entrada)),\n    };\n  }\n\n  const datos = {\n    nombres: nombrePropio(entrada.nombres),\n    apellidos: nombrePropio(entrada.apellidos),\n    correo: normalizarCorreo(entrada.correo),\n    celular: limpiarEspacios(entrada.celular),\n    ciudad: nombrePropio(entrada.ciudad),\n    cohorte: limpiarEspacios(entrada.cohorte).toUpperCase(),\n    situacion: claveOpcion(entrada.situacion),\n    experiencia: claveOpcion(entrada.experiencia),\n    financia: claveOpcion(entrada.financia),\n  };\n\n  for (const campo of OBLIGATORIOS) {\n    if (!datos[campo]) motivos.push('falta_' + campo);\n  }\n  if (datos.correo && !correoValido(datos.correo)) motivos.push('correo_invalido');\n  if (datos.celular) {\n    const celular = normalizarCelular(datos.celular);\n    if (celular) datos.celular = celular;\n    else motivos.push('celular_invalido');\n  }\n  if (datos.cohorte && !codigosCohorte.includes(datos.cohorte)) motivos.push('cohorte_desconocida');\n  if (datos.situacion && !OPCIONES.situacion[datos.situacion]) motivos.push('situacion_no_permitida');\n  if (datos.experiencia && !OPCIONES.experiencia[datos.experiencia]) motivos.push('experiencia_no_permitida');\n  if (datos.financia && !OPCIONES.financia[datos.financia]) motivos.push('financia_no_permitida');\n  for (const campo of ['nombres', 'apellidos', 'ciudad']) {\n    if (datos[campo] && (datos[campo].length > 80 || /[<>{}=;]/.test(datos[campo]))) motivos.push(campo + '_no_permitido');\n  }\n\n  const valido = motivos.length === 0;\n  return {\n    valido,\n    motivos,\n    datos,\n    calificacion: valido ? calificar(datos) : null,\n    clave_solicitud: valido ? datos.correo + '|' + datos.cohorte : null,\n    clave_revision: valido ? null : 'rev-' + huella(JSON.stringify(datos)),\n  };\n}\n\n// Texto que entiende una persona para cada motivo de revisión.\nconst TEXTO_MOTIVO = {\n  sin_autorizacion: 'No aceptó la autorización de tratamiento de datos.',\n  correo_invalido: 'El correo no tiene un formato válido.',\n  celular_invalido: 'El celular no es un celular colombiano de 10 dígitos que empiece por 3.',\n  cohorte_desconocida: 'La cohorte no existe.',\n  cohorte_sin_cupo: 'La cohorte elegida ya no tiene cupos.',\n  error_tecnico: 'Falló un servicio externo después de los reintentos.',\n};\n\nfunction textoMotivo(motivo) {\n  if (TEXTO_MOTIVO[motivo]) return TEXTO_MOTIVO[motivo];\n  if (motivo.startsWith('falta_')) return 'Falta el campo «' + motivo.slice(6) + '».';\n  return 'Valor no permitido: ' + motivo.replace(/_no_permitid[oa]$/, '') + '.';\n}\n// ---- fin de src/reglas.js ----\n\n// ---- código del nodo ----\nconst v = $('Validar y normalizar').first().json;\nconst cohorte = ($('Airtable: buscar cohorte').first().json.records || [])[0];\nconst aspirante = ($input.first().json.records || [])[0];\nif (!cohorte) {\n  return [{ json: { ...v, hay_cupo: false, motivos: ['cohorte_desconocida'], clave_revision: 'cohorte-' + huella(v.clave_solicitud) } }];\n}\nconst inscritos = cohorte.fields.Aspirantes || [];\nconst yaInscrito = Boolean(aspirante && inscritos.includes(aspirante.id));\nconst hayCupo = yaInscrito || inscritos.length < Number(cohorte.fields.Cupos || 0);\nconst d = v.datos;\nconst contacto = {\n  email: d.correo,\n  firstname: d.nombres,\n  lastname: d.apellidos,\n  mobilephone: d.celular,\n  city: d.ciudad,\n  calificacion: v.calificacion.letra,\n  puntos_calificacion: String(v.calificacion.puntos),\n  cohorte_interes: d.cohorte,\n  fecha_autorizacion_datos: v.recibida.slice(0, 10),\n  perfil: OPCIONES.situacion[d.situacion] + ' · experiencia: ' + OPCIONES.experiencia[d.experiencia] + ' · la empresa paga: ' + OPCIONES.financia[d.financia],\n};\nreturn [{ json: {\n  ...v,\n  hay_cupo: hayCupo,\n  aspirante_previo: Boolean(aspirante),\n  motivos: hayCupo ? [] : ['cohorte_sin_cupo'],\n  clave_revision: hayCupo ? null : 'cupo-' + huella(v.clave_solicitud),\n  cohorte_id: cohorte.id,\n  curso: cohorte.fields.Curso || '',\n  inicio: cohorte.fields.Inicio || '',\n  busqueda_contacto: { filterGroups: [{ filters: [{ propertyName: 'email', operator: 'EQ', value: d.correo }] }], properties: ['email', 'calificacion'], limit: 1 },\n  contacto: { properties: contacto },\n} }];\n"
+      },
+      "id": "6a5cc698-0e96-418d-ac2d-ffd3f633469a",
+      "name": "Revisar cupo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9d0f53a2-ddf8-42f8-a6fe-44b990d8f962",
+              "leftValue": "={{ $json.hay_cupo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "29566874-d48a-4f5a-aa27-3bbcc3533e5e",
+      "name": "¿Hay cupo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/contacts/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.busqueda_contacto) }}"
+      },
+      "id": "31f1c11e-7321-4d92-abb2-cecae5abc802",
+      "name": "HubSpot: buscar contacto por correo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ff9631bd-5d01-4299-a170-960f466560ac",
+              "leftValue": "={{ ($json.results || []).length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dabce283-1d36-4701-a06b-3a061ade574a",
+      "name": "¿Ya existe el contacto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/contacts/{{ $json.results[0].id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Revisar cupo').first().json.contacto) }}"
+      },
+      "id": "fa01177d-8779-42a8-a6de-10f27cd56833",
+      "name": "HubSpot: actualizar contacto",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        -20
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/contacts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Revisar cupo').first().json.contacto) }}"
+      },
+      "id": "863b82f7-a8a0-456d-aa0d-edb282f82e32",
+      "name": "HubSpot: crear contacto",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/contacts/{{ encodeURIComponent($('Revisar cupo').first().json.datos.correo) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "idProperty",
+              "value": "email"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Revisar cupo').first().json.contacto) }}"
+      },
+      "id": "0af0a404-7da9-4f14-aeff-e8abc70588c7",
+      "name": "HubSpot: actualizar por correo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n\n// ---- código del nodo ----\nconst ctx = $('Revisar cupo').first().json;\nconst contacto = $input.first().json;\nconst creado = $('HubSpot: crear contacto').isExecuted && !$('HubSpot: actualizar por correo').isExecuted;\nconst etapa = CONFIG.etapas[0];\nreturn [{ json: {\n  ...ctx,\n  contacto_id: String(contacto.id),\n  contacto_nuevo: creado,\n  lectura_negocio: { idProperty: 'clave_solicitud', inputs: [{ id: ctx.clave_solicitud }], properties: ['dealname', 'dealstage', 'clave_solicitud'] },\n  negocio: {\n    properties: {\n      dealname: ctx.datos.nombres + ' ' + ctx.datos.apellidos + ' · ' + ctx.datos.cohorte,\n      dealstage: etapa.hubspot_id,\n      clave_solicitud: ctx.clave_solicitud,\n      recordatorios_enviados: '0',\n    },\n    associations: [{ to: { id: String(contacto.id) }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 3 }] }],\n  },\n} }];\n"
+      },
+      "id": "0dadc649-f627-4ed5-a5b3-a5f55b858640",
+      "name": "Contacto listo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/deals/batch/read",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.lectura_negocio) }}"
+      },
+      "id": "c83768d4-a64b-42e7-ae82-f3e299ce14c0",
+      "name": "HubSpot: buscar negocio por clave",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "57555d22-cd00-4f3e-a097-bc0ac3d623ce",
+              "leftValue": "={{ ($json.results || []).length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3e29ee85-d737-48c6-ae12-5a2527074ae0",
+      "name": "¿Ya tiene negocio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/deals",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({}, $('Contacto listo').first().json.negocio, { properties: Object.assign({}, $('Contacto listo').first().json.negocio.properties, { pipeline: $env.HUBSPOT_PIPELINE_ID }) })) }}"
+      },
+      "id": "64a7b09c-623e-461f-af6d-9ce8de7c58b4",
+      "name": "HubSpot: crear negocio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HUBSPOT_BASE_URL }}/crm/objects/2026-09/deals/batch/read",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Contacto listo').first().json.lectura_negocio) }}"
+      },
+      "id": "5e7e16f2-2372-421d-a575-e405f20c8022",
+      "name": "HubSpot: releer negocio por clave",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3300,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n\n// ---- código del nodo ----\nconst ctx = $('Contacto listo').first().json;\nlet negocio = null;\nlet creado = false;\nif ($('HubSpot: releer negocio por clave').isExecuted) {\n  negocio = ($('HubSpot: releer negocio por clave').first().json.results || [])[0];\n  if (!negocio) throw new Error('No se pudo crear el negocio y tampoco existe uno con la clave ' + ctx.clave_solicitud);\n} else if ($('HubSpot: crear negocio').isExecuted) {\n  negocio = $('HubSpot: crear negocio').first().json;\n  creado = true;\n} else {\n  negocio = ($('HubSpot: buscar negocio por clave').first().json.results || [])[0];\n}\nconst d = ctx.datos;\nconst aspirante = {\n  Solicitud: ctx.clave_solicitud,\n  Correo: d.correo,\n  Nombre: d.nombres + ' ' + d.apellidos,\n  Celular: d.celular,\n  Ciudad: d.ciudad,\n  Cohorte: [ctx.cohorte_id],\n  Calificacion: ctx.calificacion.letra,\n  Puntos: ctx.calificacion.puntos,\n  HubSpot_contacto: ctx.contacto_id,\n  HubSpot_negocio: String(negocio.id),\n  Recibida: ctx.recibida.slice(0, 10),\n};\n// Primera vez completa: el negocio es nuevo o, aunque ya existía, la solicitud todavía no estaba en Airtable\n// (por ejemplo, Airtable falló la vez anterior). Solo entonces se manda la confirmación.\nconst primera_vez = creado || !ctx.aspirante_previo;\nreturn [{ json: { ...ctx, negocio_id: String(negocio.id), negocio_nuevo: creado, primera_vez, aspirante } }];\n"
+      },
+      "id": "b79cb73a-0263-4c23-aa8a-6ee8c962db70",
+      "name": "Negocio listo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.AIRTABLE_BASE_URL }}/v0/{{ $env.AIRTABLE_BASE_ID }}/Aspirantes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.AIRTABLE_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ performUpsert: { fieldsToMergeOn: [\"Solicitud\"] }, typecast: true, records: [{ fields: $json.aspirante }] }) }}"
+      },
+      "id": "af0a97ef-c56b-41d8-a137-9020d4804c3b",
+      "name": "Airtable: reflejar aspirante",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3740,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c43a9388-5c32-4b70-af7a-222ce031c2c6",
+              "leftValue": "={{ $('Negocio listo').first().json.primera_vez }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b81a407d-69ce-4dc1-a775-127743c506bf",
+      "name": "¿Primera vez completa?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3960,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n// ---- copiado de src/plantillas.js (no editar aquí: editar el archivo y correr npm run construir) ----\n// Plantillas de los correos y del informe. Texto plano + HTML sobrio.\n// Se copian dentro de los nodos Code de n8n igual que reglas.js.\n\nconst INSTITUTO = 'Instituto Alcaraván';\nconst PIE = 'Instituto ficticio creado para una demostración. Todos los datos son inventados.';\nconst TINTA = '#1b1b1b';\nconst ACENTO = '#0b5a6b';\nconst BORDE = '#c9c9c9';\n\nfunction escaparHtml(valor) {\n  return String(valor === undefined || valor === null ? '' : valor)\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;');\n}\n\n// 2027-01-25 -> 25/01/2027 (como se escriben las fechas en Colombia). Si no es una fecha, la deja igual.\nfunction formatoFecha(valor) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(String(valor || ''));\n  return m ? m[3] + '/' + m[2] + '/' + m[1] : String(valor || '');\n}\n\nfunction marcoCorreo(titulo, filasHtml) {\n  return (\n    '<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>' + escaparHtml(titulo) + '</title></head>' +\n    '<body style=\"margin:0;padding:24px;background:#ffffff;color:' + TINTA + ';font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5\">' +\n    '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:600px;border:1px solid ' + BORDE + ';border-collapse:collapse\">' +\n    '<tr><td style=\"padding:14px 20px;border-bottom:2px solid ' + ACENTO + ';font-size:13px;letter-spacing:0.04em;text-transform:uppercase\">' + INSTITUTO + ' · Admisiones</td></tr>' +\n    '<tr><td style=\"padding:20px\">' + filasHtml + '</td></tr>' +\n    '<tr><td style=\"padding:12px 20px;border-top:1px solid ' + BORDE + ';font-size:12px;color:#4a4a4a\">' + PIE + '</td></tr>' +\n    '</table></body></html>'\n  );\n}\n\nfunction tablaDatos(pares) {\n  return (\n    '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;margin:12px 0;width:100%\">' +\n    pares\n      .map(\n        ([k, v]) =>\n          '<tr><td style=\"padding:6px 10px;border:1px solid ' + BORDE + ';width:40%;font-size:13px\">' + escaparHtml(k) +\n          '</td><td style=\"padding:6px 10px;border:1px solid ' + BORDE + '\">' + escaparHtml(v) + '</td></tr>'\n      )\n      .join('') +\n    '</table>'\n  );\n}\n\nfunction correoConfirmacion(d) {\n  const asunto = 'Recibimos tu solicitud para ' + d.cohorte + ' (' + INSTITUTO + ')';\n  const pares = [\n    ['Número de solicitud', d.negocio_id],\n    ['Curso', d.curso],\n    ['Cohorte', d.cohorte],\n    ['Inicio', formatoFecha(d.inicio)],\n  ];\n  const texto = [\n    'Hola, ' + d.nombres + ':',\n    '',\n    'Recibimos tu solicitud de admisión. Estos son los datos:',\n    ...pares.map(([k, v]) => '- ' + k + ': ' + v),\n    '',\n    'En los próximos días te escribimos para contarte el siguiente paso.',\n    'Si no hiciste esta solicitud, responde este correo y la borramos.',\n    '',\n    INSTITUTO + ' · Admisiones',\n    PIE,\n  ].join('\\n');\n  const html = marcoCorreo(\n    asunto,\n    '<p style=\"margin:0 0 12px\">Hola, ' + escaparHtml(d.nombres) + ':</p>' +\n      '<p style=\"margin:0 0 12px\">Recibimos tu solicitud de admisión. Estos son los datos:</p>' +\n      tablaDatos(pares) +\n      '<p style=\"margin:12px 0 0\">En los próximos días te escribimos para contarte el siguiente paso. Si no hiciste esta solicitud, responde este correo y la borramos.</p>'\n  );\n  return { asunto, texto, html };\n}\n\nfunction correoRecordatorio(d) {\n  const asunto = 'Tu solicitud ' + d.negocio_id + ' sigue abierta (' + INSTITUTO + ')';\n  const texto = [\n    'Hola, ' + d.nombres + ':',\n    '',\n    'Tu solicitud para ' + d.cohorte + ' está en la etapa «' + d.etapa + '» desde hace ' + d.dias + ' días.',\n    'Si todavía te interesa, responde este correo y seguimos. Si ya no, también nos sirve saberlo.',\n    '',\n    'Este es el recordatorio ' + d.numero + ' de ' + d.maximo + '. No te escribiremos más de ' + d.maximo + ' veces.',\n    '',\n    INSTITUTO + ' · Admisiones',\n    PIE,\n  ].join('\\n');\n  const html = marcoCorreo(\n    asunto,\n    '<p style=\"margin:0 0 12px\">Hola, ' + escaparHtml(d.nombres) + ':</p>' +\n      '<p style=\"margin:0 0 12px\">Tu solicitud para <strong>' + escaparHtml(d.cohorte) + '</strong> está en la etapa «' +\n      escaparHtml(d.etapa) + '» desde hace ' + escaparHtml(d.dias) + ' días.</p>' +\n      '<p style=\"margin:0 0 12px\">Si todavía te interesa, responde este correo y seguimos. Si ya no, también nos sirve saberlo.</p>' +\n      '<p style=\"margin:0;font-size:13px\">Recordatorio ' + escaparHtml(d.numero) + ' de ' + escaparHtml(d.maximo) + '. No te escribiremos más de ' + escaparHtml(d.maximo) + ' veces.</p>'\n  );\n  return { asunto, texto, html };\n}\n\nfunction correoResumenEquipo(d) {\n  const asunto = 'Resumen de admisiones del ' + formatoFecha(d.fecha) + ': ' + d.quietos.length + ' negocios quietos';\n  const lineas = d.quietos.map(\n    (q) => q.id + ' · ' + q.etapa + ' · ' + q.dias_quieto + ' días · recordatorios: ' + q.enviados_despues + (q.enviado_hoy ? ' (uno enviado hoy)' : '')\n  );\n  const texto = [\n    'Resumen del ' + formatoFecha(d.fecha) + '.',\n    '',\n    'Recordatorios enviados hoy: ' + d.enviados_hoy,\n    'Negocios quietos más de ' + d.dias + ' días: ' + d.quietos.length,\n    ...lineas.map((l) => '- ' + l),\n    '',\n    'Los que ya recibieron ' + d.maximo + ' recordatorios necesitan una llamada.',\n    PIE,\n  ].join('\\n');\n  const filas = d.quietos\n    .map(\n      (q) =>\n        '<tr><td style=\"padding:6px 8px;border:1px solid ' + BORDE + '\">' + escaparHtml(q.id) + '</td>' +\n        '<td style=\"padding:6px 8px;border:1px solid ' + BORDE + '\">' + escaparHtml(q.etapa) + '</td>' +\n        '<td style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">' + escaparHtml(q.dias_quieto) + '</td>' +\n        '<td style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">' + escaparHtml(q.enviados_despues) + '</td></tr>'\n    )\n    .join('');\n  const html = marcoCorreo(\n    asunto,\n    '<p style=\"margin:0 0 12px\">Resumen del ' + escaparHtml(formatoFecha(d.fecha)) + '. Recordatorios enviados hoy: <strong>' + escaparHtml(d.enviados_hoy) + '</strong>.</p>' +\n      '<table cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%;font-size:13px\">' +\n      '<tr><th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:left\">Negocio</th><th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:left\">Etapa</th>' +\n      '<th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">Días quieto</th><th style=\"padding:6px 8px;border:1px solid ' + BORDE + ';text-align:right\">Recordatorios</th></tr>' +\n      filas + '</table>' +\n      '<p style=\"margin:12px 0 0\">Los que ya recibieron ' + escaparHtml(d.maximo) + ' recordatorios necesitan una llamada.</p>'\n  );\n  return { asunto, texto, html };\n}\n\nfunction formatoPorcentaje(valor) {\n  if (valor === null || valor === undefined) return 'sin dato';\n  return (Math.round(valor * 1000) / 10).toFixed(1).replace('.', ',') + ' %';\n}\n\nfunction formatoDias(valor) {\n  if (valor === null || valor === undefined) return 'sin dato';\n  return String(valor).replace('.', ',');\n}\n\n// Informe HTML estático del embudo. Las fuentes se cargan desde ../recursos/fuentes.\nfunction informeHtml(ind) {\n  const filas = ind.etapas\n    .map((e, i) => {\n      const barra = ind.total_negocios ? Math.round((e.llegaron || 0) / ind.total_negocios * 100) : 0;\n      return (\n        '<tr>' +\n        '<td class=\"num\">' + (i + 1) + '</td>' +\n        '<td>' + escaparHtml(e.nombre) + (e.embudo ? '' : ' <span class=\"nota\">(fuera del embudo)</span>') + '</td>' +\n        '<td class=\"cifra\">' + e.conteo + '</td>' +\n        '<td class=\"cifra\">' + (e.embudo ? e.llegaron : 'sin dato') + '</td>' +\n        '<td class=\"barra-celda\">' + (e.embudo ? '<span class=\"barra\" style=\"width:' + barra + '%\"></span>' : '') + '</td>' +\n        '<td class=\"cifra\">' + (e.embudo && i > 0 ? formatoPorcentaje(e.conversion) : 'sin dato') + '</td>' +\n        '<td class=\"cifra\">' + formatoDias(e.mediana_dias) + (e.salieron ? ' <span class=\"nota\">(n=' + e.salieron + ')</span>' : '') + '</td>' +\n        '</tr>'\n      );\n    })\n    .join('');\n  return (\n    '<!DOCTYPE html>\\n<html lang=\"es\">\\n<head>\\n<meta charset=\"utf-8\">\\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\\n' +\n    '<title>Informe del embudo de admisión · ' + escaparHtml(formatoFecha(ind.fecha)) + '</title>\\n' +\n    '<link rel=\"stylesheet\" href=\"../recursos/ficha.css\">\\n</head>\\n<body>\\n<main class=\"hoja\">\\n' +\n    '<header class=\"encabezado\"><div><p class=\"entidad\">' + INSTITUTO + ' · Admisiones</p>' +\n    '<h1>Informe del embudo de admisión</h1></div>' +\n    '<p class=\"meta\">Corte: ' + escaparHtml(formatoFecha(ind.fecha)) + ' · Negocios en el pipeline: ' + ind.total_negocios + ' · Fuente: HubSpot (en esta demo, el simulador con fechas simuladas)</p></header>\\n' +\n    '<section><h2><span class=\"n\">1</span> Negocios por etapa</h2>\\n' +\n    '<div class=\"tabla-envoltura\"><table class=\"tabla\">\\n<thead><tr><th class=\"num\">#</th><th>Etapa</th><th class=\"cifra\">Hoy en la etapa</th><th class=\"cifra\">Llegaron</th><th>Proporción del total</th><th class=\"cifra\">Conversión desde la anterior</th><th class=\"cifra\">Mediana de días en la etapa</th></tr></thead>\\n' +\n    '<tbody>' + filas + '</tbody></table></div></section>\\n' +\n    '<section><h2><span class=\"n\">2</span> Cómo se calcula</h2><ul class=\"definiciones\">' +\n    '<li><strong>Hoy en la etapa:</strong> negocios cuya etapa actual es esa.</li>' +\n    '<li><strong>Llegaron:</strong> negocios que entraron a esa etapa o a una posterior del embudo.</li>' +\n    '<li><strong>Conversión:</strong> llegaron a la etapa ÷ llegaron a la etapa anterior.</li>' +\n    '<li><strong>Mediana de días:</strong> días entre entrar y salir de la etapa, solo de los negocios que ya salieron (n).</li>' +\n    '</ul><p class=\"nota\">Cada cifra de esta página se recalcula aparte con <code>scripts/cuadre.mjs</code> y debe dar igual.</p></section>\\n' +\n    '<footer class=\"pie\">' + PIE + '</footer>\\n</main>\\n</body>\\n</html>\\n'\n  );\n}\n// ---- fin de src/plantillas.js ----\n\n// ---- código del nodo ----\nconst ctx = $('Negocio listo').first().json;\nconst c = correoConfirmacion({ nombres: ctx.datos.nombres, negocio_id: ctx.negocio_id, curso: ctx.curso, cohorte: ctx.datos.cohorte, inicio: ctx.inicio });\nreturn [{ json: { para: ctx.datos.correo, ...c } }];\n"
+      },
+      "id": "41db0097-033c-4891-a684-cebf1b09b546",
+      "name": "Armar correo de confirmación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.CORREO_REMITENTE }}",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "89976f41-a73a-4ba1-af51-5071e899df9d",
+      "name": "Enviar confirmación",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        4400,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "smtp": {
+          "id": "smtpEmbudoDemo01",
+          "name": "SMTP del embudo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuración copiada de config/etapas.json y config/cohortes.json\nconst CONFIG = {\"etapas\":[{\"clave\":\"solicitud_recibida\",\"nombre\":\"Solicitud recibida\",\"hubspot_id\":\"solicitud_recibida\",\"probabilidad\":\"0.1\",\"abierta\":true,\"embudo\":true},{\"clave\":\"contactado\",\"nombre\":\"Contactado\",\"hubspot_id\":\"contactado\",\"probabilidad\":\"0.3\",\"abierta\":true,\"embudo\":true},{\"clave\":\"pago_pendiente\",\"nombre\":\"Pago pendiente\",\"hubspot_id\":\"pago_pendiente\",\"probabilidad\":\"0.6\",\"abierta\":true,\"embudo\":true},{\"clave\":\"matriculado\",\"nombre\":\"Matriculado\",\"hubspot_id\":\"matriculado\",\"probabilidad\":\"1.0\",\"abierta\":false,\"embudo\":true},{\"clave\":\"no_continua\",\"nombre\":\"No continúa\",\"hubspot_id\":\"no_continua\",\"probabilidad\":\"0.0\",\"abierta\":false,\"embudo\":false}],\"dias_quieto_para_recordar\":3,\"maximo_recordatorios\":2,\"cohortes\":[{\"codigo\":\"INC-2027-01\",\"curso\":\"Incoterms 2020 en la práctica\",\"inicio\":\"2027-02-08\",\"cupos\":25},{\"codigo\":\"ADU-2027-01\",\"curso\":\"Trámite aduanero de importación\",\"inicio\":\"2027-02-15\",\"cupos\":25},{\"codigo\":\"LOG-2027-01\",\"curso\":\"Logística y fletes internacionales\",\"inicio\":\"2027-03-01\",\"cupos\":20},{\"codigo\":\"EXP-2027-01\",\"curso\":\"Primeros pasos para exportar\",\"inicio\":\"2027-03-08\",\"cupos\":2}]};\n\n// ---- código del nodo ----\nconst ctx = $('Negocio listo').first().json;\nconst duplicado = !ctx.primera_vez;\nreturn [{ json: { respuesta: {\n  estado: 'recibida',\n  codigo: 200,\n  numero: ctx.negocio_id,\n  calificacion: ctx.calificacion.letra,\n  duplicado,\n  mensajes: [duplicado ? 'Ya teníamos tu solicitud para esta cohorte. Actualizamos tus datos.' : 'Recibimos tu solicitud. Te enviamos un correo con el número.'],\n} } }];\n"
+      },
+      "id": "daa25ae4-0617-4753-a9d8-2ed5308d0b5d",
+      "name": "Respuesta: recibida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4620,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.respuesta) }}",
+        "options": {
+          "responseCode": "={{ $json.respuesta.codigo }}"
+        }
+      },
+      "id": "a5902836-1dbd-4693-af62-bcdcf8f16b4e",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        4840,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "Solicitud del formulario": {
+      "main": [
+        [
+          {
+            "node": "Validar y normalizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar y normalizar": {
+      "main": [
+        [
+          {
+            "node": "¿Datos válidos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Datos válidos?": {
+      "main": [
+        [
+          {
+            "node": "Airtable: buscar cohorte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar revisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable: buscar cohorte": {
+      "main": [
+        [
+          {
+            "node": "Airtable: buscar aspirante",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable: buscar aspirante": {
+      "main": [
+        [
+          {
+            "node": "Revisar cupo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revisar cupo": {
+      "main": [
+        [
+          {
+            "node": "¿Hay cupo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay cupo?": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: buscar contacto por correo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar revisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: buscar contacto por correo": {
+      "main": [
+        [
+          {
+            "node": "¿Ya existe el contacto?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ya existe el contacto?": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: actualizar contacto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HubSpot: crear contacto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: actualizar contacto": {
+      "main": [
+        [
+          {
+            "node": "Contacto listo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: crear contacto": {
+      "main": [
+        [
+          {
+            "node": "Contacto listo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HubSpot: actualizar por correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: actualizar por correo": {
+      "main": [
+        [
+          {
+            "node": "Contacto listo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contacto listo": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: buscar negocio por clave",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: buscar negocio por clave": {
+      "main": [
+        [
+          {
+            "node": "¿Ya tiene negocio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ya tiene negocio?": {
+      "main": [
+        [
+          {
+            "node": "Negocio listo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HubSpot: crear negocio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: crear negocio": {
+      "main": [
+        [
+          {
+            "node": "Negocio listo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HubSpot: releer negocio por clave",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: releer negocio por clave": {
+      "main": [
+        [
+          {
+            "node": "Negocio listo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Negocio listo": {
+      "main": [
+        [
+          {
+            "node": "Airtable: reflejar aspirante",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable: reflejar aspirante": {
+      "main": [
+        [
+          {
+            "node": "¿Primera vez completa?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Primera vez completa?": {
+      "main": [
+        [
+          {
+            "node": "Armar correo de confirmación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta: recibida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar correo de confirmación": {
+      "main": [
+        [
+          {
+            "node": "Enviar confirmación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar confirmación": {
+      "main": [
+        [
+          {
+            "node": "Respuesta: recibida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallo técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta: recibida": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar revisión": {
+      "main": [
+        [
+          {
+            "node": "Airtable: cola de revisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallo técnico": {
+      "main": [
+        [
+          {
+            "node": "Airtable: cola de revisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable: cola de revisión": {
+      "main": [
+        [
+          {
+            "node": "Respuesta: en revisión",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta: error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta: en revisión": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta: error": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Bogota",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "nota": "Generado por scripts/construir_flujos.mjs. Datos de ejemplo ficticios."
+  },
+  "tags": []
+}
