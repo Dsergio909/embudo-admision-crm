@@ -71,7 +71,7 @@ Necesitas **Node 24** y Git; para `npm run capturas`, también Edge o Chrome. No
 ```bash
 git clone https://github.com/Dsergio909/embudo-admision-crm.git
 cd embudo-admision-crm
-npm test          # 56 pruebas, tarda unos segundos
+npm test          # 57 pruebas, tarda unos segundos
 npm run e2e       # la prueba completa con n8n de verdad
 ```
 
@@ -113,7 +113,7 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 
 **El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 33 de 33 controles como se esperaba.
 
-**Pruebas unitarias.** `npm test` corre 56 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en cada envío, junto con las de `proceso/`, y ya pasaron allá en Linux. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
+**Pruebas unitarias.** `npm test` corre 57 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en cada envío, junto con las de `proceso/`, y ya pasaron allá en Linux. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
 
 ## Cómo está armado
 

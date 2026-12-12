@@ -62,6 +62,7 @@ for (const t of TABLAS) {
 }
 tablas = await esquema();
 // En una base que ya tenía la tabla (de una versión anterior), se agregan los campos que falten.
+let confirmacionNueva = false;
 for (const t of TABLAS) {
   const tabla = tablas.find((x) => x.name === t.name);
   for (const campo of t.fields) {
@@ -69,8 +70,29 @@ for (const t of TABLAS) {
     const r = await llamar('airtable', 'POST', '/v0/meta/bases/' + base + '/tables/' + tabla.id + '/fields', campo);
     if (r.estado !== 200) throw new Error('No pude crear el campo ' + t.name + '.' + campo.name + ': ' + r.estado + ' ' + JSON.stringify(r.datos));
     console.log('  creado el campo ' + t.name + '.' + campo.name);
+    if (t.name === 'Aspirantes' && campo.name === 'Confirmacion_enviada') confirmacionNueva = true;
     await pausa(250);
   }
+}
+
+// Los aspirantes que ya estaban recibieron su confirmación con la versión anterior, que no la anotaba.
+// Si el campo llega vacío, el flujo 01 se la volvería a mandar cuando reenvíen la ficha: se marcan como enviadas.
+if (confirmacionNueva) {
+  const ids = [];
+  let offset = '';
+  do {
+    const r = await llamar('airtable', 'GET', '/v0/' + base + '/Aspirantes?pageSize=100&fields%5B%5D=Solicitud' + (offset ? '&offset=' + encodeURIComponent(offset) : ''));
+    if (r.estado !== 200) throw new Error('No pude leer Aspirantes: ' + r.estado + ' ' + JSON.stringify(r.datos));
+    ids.push(...r.datos.records.map((x) => x.id));
+    offset = r.datos.offset || '';
+  } while (offset);
+  for (let i = 0; i < ids.length; i += 10) {
+    const lote = ids.slice(i, i + 10).map((id) => ({ id, fields: { Confirmacion_enviada: true } }));
+    const r = await llamar('airtable', 'PATCH', '/v0/' + base + '/Aspirantes', { records: lote });
+    if (r.estado !== 200) throw new Error('No pude marcar las confirmaciones anteriores: ' + r.estado + ' ' + JSON.stringify(r.datos));
+    await pausa(250);
+  }
+  console.log('  ' + ids.length + ' aspirantes que ya estaban quedaron con Confirmacion_enviada (los confirmó la versión anterior)');
 }
 tablas = await esquema();
 for (const t of TABLAS) {
