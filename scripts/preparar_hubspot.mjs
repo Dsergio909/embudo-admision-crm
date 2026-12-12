@@ -1,12 +1,14 @@
 // Prepara la cuenta de HubSpot (o el simulador): propiedades personalizadas y etapas del pipeline.
 // Se puede correr varias veces: lo que ya existe no se vuelve a crear.
 // Uso: node scripts/preparar_hubspot.mjs   (lee .env)
+//      node scripts/preparar_hubspot.mjs --reemplazar-etapas-de-default   (solo en una cuenta nueva o en el simulador)
 import { readFileSync } from 'node:fs';
 import { cargarEntorno, clienteApi, pausa } from './lib/api.mjs';
 
 cargarEntorno();
 const llamar = clienteApi();
 const V = '2026-09';
+const BANDERA_DEFAULT = '--reemplazar-etapas-de-default';
 const config = JSON.parse(readFileSync(new URL('../config/etapas.json', import.meta.url), 'utf8'));
 
 // Máximo 5 propiedades propias en contacto y 3 en negocio (diseño para el plan gratis).
@@ -50,6 +52,16 @@ async function pipeline() {
     console.log('  el pipeline ' + id + ' ya tiene las ' + config.etapas.length + ' etapas');
     return;
   }
+  // El PUT reemplaza TODAS las etapas del pipeline. En una cuenta real, «default» es el pipeline de ventas:
+  // no se toca salvo que se pida a propósito (cuenta nueva, solo para esta demo).
+  if (id === 'default' && !process.argv.includes(BANDERA_DEFAULT)) {
+    console.log('  No toqué el pipeline «default»: el PUT reemplazaría sus ' + r.datos.stages.length + ' etapas (' + r.datos.stages.map((s) => s.label).join(', ') + ').');
+    console.log('  Si la cuenta es nueva y solo es para esta demo, corre: node scripts/preparar_hubspot.mjs ' + BANDERA_DEFAULT);
+    console.log('  Si no, crea en HubSpot un pipeline «' + config.pipeline_nombre + '» (Configuración > Objetos > Negocios > Pipelines),');
+    console.log('  pon su id en HUBSPOT_PIPELINE_ID del .env y vuelve a correr este script.');
+    process.exitCode = 1;
+    return;
+  }
   const cuerpo = {
     label: config.pipeline_nombre,
     displayOrder: 0,
@@ -58,8 +70,8 @@ async function pipeline() {
   const p = await llamar('hubspot', 'PUT', '/crm/pipelines/' + V + '/deals/' + id, cuerpo);
   if (p.estado !== 200) {
     console.log('  No pude reemplazar las etapas (' + p.estado + '): ' + JSON.stringify(p.datos));
-    console.log('  Plan B: en HubSpot, abra Configuración > Objetos > Negocios > Pipelines, cree las etapas a mano');
-    console.log('  y copie el id interno de cada una en "hubspot_id" de config/etapas.json. Luego: npm run construir.');
+    console.log('  Plan B: en HubSpot, abre Configuración > Objetos > Negocios > Pipelines, crea las etapas a mano');
+    console.log('  y copia el id interno de cada una en "hubspot_id" de config/etapas.json. Luego: npm run construir.');
     process.exitCode = 1;
     return;
   }
@@ -67,7 +79,7 @@ async function pipeline() {
   const distintos = config.etapas.filter((e) => !ids.includes(e.hubspot_id));
   if (distintos.length) {
     console.log('  HubSpot asignó otros ids a las etapas: ' + JSON.stringify(p.datos.stages.map((s) => [s.label, s.id])));
-    console.log('  Copie esos ids en "hubspot_id" de config/etapas.json y corra npm run construir.');
+    console.log('  Copia esos ids en "hubspot_id" de config/etapas.json y corre npm run construir.');
     process.exitCode = 1;
     return;
   }

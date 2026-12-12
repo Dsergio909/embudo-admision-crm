@@ -40,7 +40,8 @@ Confirmado en la documentación:
 - El texto exacto del 409 al crear un contacto repetido («Contact already exists. Existing ID: N»). Solo aparece en la comunidad de HubSpot. Por eso el flujo no lee ese texto: si crear falla, actualiza por correo.
 - Los nombres internos `hs_v2_date_entered_<id de etapa>` y `hs_v2_date_exited_<id de etapa>`. La base de conocimiento solo dice «Date entered [stage ID]». Antes de la fase B hay que mirar `GET /crm/properties/2026-09/deals` en la cuenta.
 - Que la cuenta gratis permita crear la propiedad única `clave_solicitud`.
-- Que la cuenta gratis deje cambiar las etapas del pipeline por la API (`PUT`). Si no deja, `preparar_hubspot.mjs` explica cómo mapear las etapas que ya existen en `config/etapas.json`.
+- Que la cuenta gratis deje cambiar las etapas del pipeline por la API (`PUT`). Si no deja, `preparar_hubspot.mjs` explica cómo mapear las etapas que ya existen en `config/etapas.json`. El `PUT` reemplaza todas las etapas: en el pipeline `default` (el de ventas de una cuenta real) el script no lo hace sin la bandera `--reemplazar-etapas-de-default`.
+- Que la cuenta gratis tenga un solo pipeline de negocios. El simulador rechaza el segundo con 403.
 - El 207 de `batch/read` cuando una clave no existe.
 - Cuánto tarda de verdad la búsqueda en ver un registro nuevo. El simulador usa 1 segundo en la prueba de punta a punta.
 
@@ -80,4 +81,4 @@ Confirmado en la documentación:
 - Webhooks de HubSpot. El seguimiento lee los negocios cada mañana en vez de esperar avisos.
 - El historial completo de cambios de propiedad. Solo guarda la fecha de entrada y de salida de cada etapa.
 - Los límites por segundo, salvo cuando una prueba los activa.
-- La espera de 30 segundos de Airtable después de un 429. En el simulador, un 429 dura las veces que la prueba lo inyecta. Los flujos reintentan 3 veces cada 2 segundos, así que con una espera real de 30 segundos la solicitud terminaría en `Revision_manual` como error técnico (no se pierde, pero no entra sola). Revisar en fase B.
+- La espera de 30 segundos de Airtable después de un 429. En el simulador, un 429 dura las veces que la prueba lo inyecta. Los flujos reintentan 3 veces cada 2 segundos, y n8n 2.49.9 no deja más de 5 intentos ni más de 5 segundos entre ellos (`getRetryParams` en `n8n-core`), así que no alcanza a esperar 30. Con una espera real, la solicitud tampoco quedaría en `Revision_manual`: esa tabla está en la misma base bloqueada. La persona ve el error y conserva sus datos en el formulario. La prueba de punta a punta lo mide inyectando 429 en todas las llamadas a Airtable (`limite_airtable_429` en `resultados/e2e_ultimo.json`). Revisar en fase B.

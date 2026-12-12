@@ -39,9 +39,9 @@ export function puertoLibre(puerto) {
   });
 }
 
-function correrNode(script, env) {
+function correrNode(script, env, argumentos = []) {
   return new Promise((ok) => {
-    const hijo = spawn(process.execPath, [script], { env, cwd: RAIZ, windowsHide: true });
+    const hijo = spawn(process.execPath, [script, ...argumentos], { env, cwd: RAIZ, windowsHide: true });
     let salida = '';
     hijo.stdout.on('data', (d) => (salida += d));
     hijo.stderr.on('data', (d) => (salida += d));
@@ -80,9 +80,10 @@ export async function levantarDemo({ nombre, retrasoBusquedaMs = 0, log = consol
   };
   try {
     log('Simulador en ' + SIM + ' y receptor de correo en el puerto ' + PUERTOS.smtp);
-    for (const script of ['scripts/preparar_hubspot.mjs', 'scripts/preparar_airtable.mjs']) {
+    // El simulador arranca como una cuenta nueva: ahí sí se pueden reemplazar las etapas del pipeline «default».
+    for (const [script, argumentos] of [['scripts/preparar_hubspot.mjs', ['--reemplazar-etapas-de-default']], ['scripts/preparar_airtable.mjs', []]]) {
       // Asíncrono: el simulador vive en este mismo proceso y tiene que poder responder.
-      const r = await correrNode(join(RAIZ, script), { ...process.env, ...ENTORNO_DEMO });
+      const r = await correrNode(join(RAIZ, script), { ...process.env, ...ENTORNO_DEMO }, argumentos);
       if (r.codigo !== 0) throw new Error(script + ' falló:\n' + r.salida);
     }
     log('HubSpot y Airtable simulados preparados con los mismos scripts de la fase B');
