@@ -113,7 +113,7 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 
 **El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 33 de 33 controles como se esperaba.
 
-**Pruebas unitarias.** `npm test` corre 57 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en cada envío, junto con las de `proceso/`, y ya pasaron allá en Linux. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
+**Pruebas unitarias.** `npm test` corre 57 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en Linux en cada envío, junto con las de `proceso/`. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
 
 ## Cómo está armado
 
@@ -147,7 +147,7 @@ Algunas decisiones:
 - **El límite de Airtable no está simulado completo, y los flujos no lo aguantan.** Airtable pide esperar 30 segundos después de un 429 y n8n deja esperar como mucho 5 segundos entre intentos (y 5 intentos); los flujos reintentan 3 veces cada 2 segundos. Con un 429 de verdad, la solicitud iría a la cola de revisión, pero la cola está en la misma base de Airtable, que sigue bloqueada: tampoco queda guardada ahí. La persona ve «No pudimos registrar la solicitud» y sus datos siguen en el formulario para reenviarla. El simulador no imita esa espera.
 - **Si Airtable falla justo después de crear el negocio y otra persona toma el último cupo antes de que la primera reenvíe,** al reenviar se le repara su fila (el CRM manda) y la cohorte queda con un inscrito de más, a la vista en Airtable.
 - **El recordatorio sale en cualquier etapa abierta,** también en «Solicitud recibida», aunque nadie del equipo haya escrito todavía. Y el máximo de 2 es por negocio, no por etapa.
-- **La prueba completa solo la he corrido en Windows.** Las pruebas unitarias y las de `proceso/` ya pasaron en GitHub Actions (Linux), pero el e2e allá no lo he lanzado: en Linux está sin comprobar.
+- **La prueba completa solo la he corrido en Windows.** En GitHub Actions las pruebas unitarias y las de `proceso/` corren en Linux en cada envío; el e2e allá solo se lanza a mano y no lo he lanzado: en Linux está sin comprobar.
 - **Los diagramas BPMN no se han abierto en Bizagi ni en Camunda.** Se validaron con bpmnlint y con el esquema oficial de OMG.
 - **El seguimiento lee los negocios una vez al día.** No usa los avisos en tiempo real de HubSpot.
 - **n8n por npm ya no es la forma recomendada.** Al bajarlo, npm avisa que el paquete está marcado como obsoleto desde la versión 3, que solo recibe arreglos de seguridad y que se use la imagen oficial de Docker. Aquí uso la 2.49.9 por npx porque corre sin instalar nada.
