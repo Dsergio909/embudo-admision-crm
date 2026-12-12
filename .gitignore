@@ -1,0 +1,29 @@
+# Claves y configuración local
+.env
+.env.*
+!.env.ejemplo
+
+# Dependencias
+node_modules/
+
+# Carpetas de n8n (base de datos, clave de cifrado, bitácoras)
+.n8n/
+n8n_datos/
+**/.n8n/
+
+# Correos de cada corrida (los genera el receptor SMTP local)
+correo/bandeja/*
+!correo/bandeja/.gitkeep
+*.eml
+
+# Notas internas y revisión con IA local
+_privado/
+revision/ia_local/
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log
+
+# Corrida del e2e con fallas (la buena queda en resultados/e2e_ultimo.json)
+resultados/e2e_fallido.json
