@@ -20,7 +20,8 @@ import { resolve } from 'node:path';
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 export function recalcular(estadoSimulador, etapasConfig, pipelineId = 'default') {
-  const negocios = estadoSimulador.hubspot.negocios.filter((n) => n.properties.pipeline === pipelineId);
+  // Un negocio sin properties no tiene pipeline: queda fuera (y, si n8n lo contó, sale como diferencia en el total).
+  const negocios = estadoSimulador.hubspot.negocios.filter((n) => (n.properties || {}).pipeline === pipelineId);
   const orden = etapasConfig.etapas.map((e) => e.hubspot_id);
   const enEmbudo = etapasConfig.etapas.filter((e) => e.embudo).map((e) => e.hubspot_id);
   const salida = {};
@@ -85,7 +86,8 @@ export const CAMPOS_AIRTABLE = ['conteo', 'llegaron', 'conversion', 'mediana_dia
 export function compararIndicadores(calculoN8n, recalculo, { campos = ['conteo', 'llegaron', 'conversion', 'mediana_dias', 'salieron'], conTotal = true } = {}) {
   const diferencias = [];
   let cifras = 0;
-  const igual = (a, b) => (a === null || a === undefined ? b === null || b === undefined : Math.abs(Number(a) - Number(b)) < 1e-9);
+  // null (no hay cifra) solo es igual a null: Number(null) da 0 y haría pasar un 0 contra un vacío.
+  const igual = (a, b) => (a == null || b == null ? a == null && b == null : Math.abs(Number(a) - Number(b)) < 1e-9);
   if (conTotal) cifras += 1;
   if (conTotal && calculoN8n.total_negocios !== recalculo.total_negocios) diferencias.push({ cifra: 'total_negocios', n8n: calculoN8n.total_negocios, recalculo: recalculo.total_negocios });
   for (const r of recalculo.etapas) {
@@ -105,7 +107,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const etapas = JSON.parse(readFileSync(new URL('../config/etapas.json', import.meta.url), 'utf8'));
   const sim = process.env.SIM_URL || 'http://127.0.0.1:5710';
   const estado = await (await fetch(sim + '/__sim/estado')).json();
-  const recalculo = recalcular(estado, etapas);
+  const recalculo = recalcular(estado, etapas, process.env.HUBSPOT_PIPELINE_ID || 'default');
   const indicadores = estado.airtable.tablas.find((t) => t.name === 'Indicadores');
   const fechas = [...new Set(indicadores.registros.map((r) => r.fields.Fecha))].sort();
   const fecha = process.argv[2] || fechas[fechas.length - 1];

@@ -190,7 +190,9 @@ return [{ json: { fila } }];
 const error = $input.first().json.error || $input.first().json;
 let ctx = {};
 for (const nombre of ['Negocio listo', 'Contacto listo', 'Revisar cupo', 'Validar y normalizar']) {
-  if ($(nombre).isExecuted) { ctx = $(nombre).first(0).json; break; }
+  // Un nodo que falló por su salida de error cuenta como ejecutado, pero no dejó item en la salida 0.
+  const item = $(nombre).isExecuted ? $(nombre).first(0) : undefined;
+  if (item && item.json) { ctx = item.json; break; }
 }
 const datos = ctx.datos || {};
 const hoy = new Date().toISOString().slice(0, 10);
@@ -229,7 +231,7 @@ return [{ json: { respuesta: { estado: 'error', codigo: 500, mensajes: ['No pudi
     // Una fila por solicitud (correo + cohorte), igual que el negocio en HubSpot.
     query: [['filterByFormula', "={{ \"{Solicitud}='\" + $('Validar y normalizar').first().json.clave_solicitud.replace(/[\\\\']/g, '') + \"'\" }}"], ['maxRecords', '1']],
   });
-  code(f, 'Revisar cupo', [1100, Y - 100], ['reglas'], `
+  code(f, 'Revisar cupo', [1100, Y - 100], ['reglas', 'seguimiento'], `
 const v = $('Validar y normalizar').first().json;
 const cohorte = ($('Airtable: buscar cohorte').first().json.records || [])[0];
 const aspirante = ($input.first().json.records || [])[0];
@@ -250,7 +252,8 @@ const contacto = {
   calificacion: v.calificacion.letra,
   puntos_calificacion: String(v.calificacion.puntos),
   cohorte_interes: d.cohorte,
-  fecha_autorizacion_datos: v.recibida.slice(0, 10),
+  // Día en Bogotá: recibida está en UTC y de 7 p. m. a medianoche ya sería el día siguiente.
+  fecha_autorizacion_datos: diaBogota(v.recibida),
   perfil: OPCIONES.situacion[d.situacion] + ' · experiencia: ' + OPCIONES.experiencia[d.experiencia] + ' · la empresa paga: ' + OPCIONES.financia[d.financia],
 };
 return [{ json: {
@@ -328,7 +331,7 @@ return [{ json: {
   http(f, 'HubSpot: releer negocio por clave', [3300, Y], {
     metodo: 'POST', servicio: 'hubspot', ruta: '/crm/objects/2026-09/deals/batch/read', cuerpo: "={{ JSON.stringify($('Contacto listo').first().json.lectura_negocio) }}",
   });
-  code(f, 'Negocio listo', [3520, Y - 200], [], `
+  code(f, 'Negocio listo', [3520, Y - 200], ['seguimiento'], `
 const ctx = $('Contacto listo').first().json;
 let negocio = null;
 let creado = false;
@@ -353,7 +356,7 @@ const aspirante = {
   Puntos: ctx.calificacion.puntos,
   HubSpot_contacto: ctx.contacto_id,
   HubSpot_negocio: String(negocio.id),
-  Recibida: ctx.recibida.slice(0, 10),
+  Recibida: diaBogota(ctx.recibida),
 };
 // Falta la confirmación si el negocio es nuevo o si su fila de Airtable no la tiene marcada como enviada
 // (Airtable falló la vez anterior, o el correo falló). Se marca solo después de que el correo sale.
@@ -461,7 +464,7 @@ const entrada = $input.first().json;
 // En la demo y en las pruebas el horario no corre (usaría la fecha real): solo se corre a mano.
 if (!entrada.body && $env.EMBUDO_HORARIO_APAGADO === 'true') return [];
 const pedida = entrada.body && entrada.body.hoy;
-if (pedida && !/^\\d{4}-\\d{2}-\\d{2}$/.test(pedida)) throw new Error('hoy debe venir como AAAA-MM-DD');
+if (pedida && !esFechaDeCalendario(pedida)) throw new Error('hoy debe ser una fecha real en formato AAAA-MM-DD');
 const hoy = pedida || hoyBogota(Date.now());
 const abiertas = CONFIG.etapas.filter((e) => e.abierta).map((e) => e.hubspot_id);
 return [{ json: { hoy, busqueda: {
@@ -602,7 +605,7 @@ const entrada = $input.first().json;
 // En la demo y en las pruebas el horario no corre (usaría la fecha real): solo se corre a mano.
 if (!entrada.body && $env.EMBUDO_HORARIO_APAGADO === 'true') return [];
 const pedida = entrada.body && entrada.body.hoy;
-if (pedida && !/^\\d{4}-\\d{2}-\\d{2}$/.test(pedida)) throw new Error('hoy debe venir como AAAA-MM-DD');
+if (pedida && !esFechaDeCalendario(pedida)) throw new Error('hoy debe ser una fecha real en formato AAAA-MM-DD');
 return [{ json: { hoy: pedida || hoyBogota(Date.now()), busqueda: {
   filterGroups: [{ filters: [] }],
   properties: ${JSON.stringify(['dealname', 'dealstage', 'pipeline', 'createdate', ...PROPS_FECHAS_TODAS])},

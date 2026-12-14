@@ -178,9 +178,30 @@ test('una duración negativa (salida antes que entrada) no entra a la mediana y 
   assert.deepEqual(compararIndicadores(n8n, recalculo).diferencias, []);
 });
 
-test('evaluarNegocio con hoy nulo no dice que ya se envió hoy', () => {
-  const r = evaluarNegocio(negocio({ recordatorios_enviados: '1' }), null, CONFIG);
-  assert.notEqual(r.motivo, 'ya_se_envio_hoy');
+test('evaluarNegocio sin una fecha de corte real no recuerda nada (nula, vacía, mes 99 o 31 de febrero)', () => {
+  for (const hoy of [null, '', '2027-99-99', '2027-02-31']) {
+    for (const props of [{}, { recordatorios_enviados: '1' }, { recordatorios_enviados: '1', ultimo_recordatorio: '2027-01-09' }]) {
+      const r = evaluarNegocio(negocio(props), hoy, CONFIG);
+      assert.equal(r.recordar, false, JSON.stringify(hoy));
+      assert.equal(r.motivo, 'fecha_hoy_invalida', JSON.stringify(hoy));
+    }
+  }
+  assert.equal(evaluarNegocio(negocio({}), '2027-02-28', CONFIG).recordar, true);
+});
+
+test('el cuadre no da por iguales un 0 y un vacío, en ninguno de los dos sentidos', () => {
+  const fila = (valor) => ({ total_negocios: 1, etapas: [{ clave: 'contactado', conteo: 1, llegaron: 1, conversion: valor, mediana_dias: valor, salieron: 0 }] });
+  for (const [a, b] of [[0, null], [null, 0], [0, undefined]]) {
+    const { diferencias } = compararIndicadores(fila(a), fila(b));
+    assert.deepEqual(diferencias.map((d) => d.cifra), ['conversion', 'mediana_dias'], JSON.stringify([a, b]));
+  }
+  assert.deepEqual(compararIndicadores(fila(null), fila(undefined)).diferencias, []);
+  assert.deepEqual(compararIndicadores(fila(0), fila(0)).diferencias, []);
+});
+
+test('el recálculo del cuadre no se rompe con un negocio sin properties', () => {
+  const r = recalcular({ hubspot: { negocios: [{ id: '9' }] } }, etapas);
+  assert.equal(r.total_negocios, 0);
 });
 
 test('calcularIndicadores no se rompe con un negocio sin properties', () => {

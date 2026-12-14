@@ -23,10 +23,10 @@ test('?webhook= no puede mandar los datos a otro servidor', () => {
 
 // Corre formulario.js entero con una página de mentira, llena la ficha, la envía y devuelve a qué URL fue el fetch.
 // Así se prueba lo que de verdad hace el formulario, no solo la función.
-function urlDelEnvio(direccionPagina) {
+function enviosDelFormulario(direccionPagina, celular = '3001234567') {
   const defecto = 'http://127.0.0.1:5680/webhook/solicitud';
   const llenos = {
-    nombres: 'Ana', apellidos: 'Prueba', correo: 'ana@ejemplo.test', celular: '3001234567', ciudad: 'Cali',
+    nombres: 'Ana', apellidos: 'Prueba', correo: 'ana@ejemplo.test', celular, ciudad: 'Cali',
     cohorte: 'cohorte-x', situacion: 'empleado', experiencia: 'ninguna', financia: 'no',
   };
   const elementos = {};
@@ -58,6 +58,11 @@ function urlDelEnvio(direccionPagina) {
   };
   runInNewContext(codigo, contexto);
   form.oyentes.submit({ preventDefault() {} });
+  return { enviados, defecto };
+}
+
+function urlDelEnvio(direccionPagina) {
+  const { enviados, defecto } = enviosDelFormulario(direccionPagina);
   assert.equal(enviados.length, 1, 'el formulario no hizo el envío');
   return { url: enviados[0], defecto };
 }
@@ -71,4 +76,11 @@ test('el formulario real ignora un ?webhook= de otro servidor al enviar', () => 
   assert.equal(urlDelEnvio(pagina).url, 'http://127.0.0.1:5680/webhook/solicitud');
   const local = 'http://127.0.0.1:5799/webhook/solicitud';
   assert.equal(urlDelEnvio(pagina + '?webhook=' + encodeURIComponent(local)).url, local);
+});
+
+test('el formulario no deja pasar un celular con dos «+» (el flujo lo rechaza)', () => {
+  const pagina = 'http://127.0.0.1:5711/formulario/';
+  assert.equal(enviosDelFormulario(pagina, '+57+3000000001').enviados.length, 0);
+  assert.equal(enviosDelFormulario(pagina, '+57 300 000 0001').enviados.length, 1);
+  assert.equal(enviosDelFormulario(pagina, '300 000 0001').enviados.length, 1);
 });

@@ -39,8 +39,10 @@ async function main() {
   console.log('Formulario:          http://127.0.0.1:' + PUERTO_ESTATICO + '/formulario/');
   console.log('Correos que llegan:  ' + BANDEJA);
   console.log('Estado del CRM:      http://127.0.0.1:5710/__sim/estado');
-  console.log('Seguimiento a mano:  curl -X POST http://127.0.0.1:5680/webhook/seguimiento -H "content-type: application/json" -d "{}"');
-  console.log('Informe a mano:      curl -X POST http://127.0.0.1:5680/webhook/reporte -H "content-type: application/json" -d "{}"');
+  // En Windows PowerShell 5.1, «curl» es otro comando (Invoke-WebRequest); curl.exe es el de verdad.
+  const curl = process.platform === 'win32' ? 'curl.exe' : 'curl';
+  console.log('Seguimiento a mano:  ' + curl + ' -X POST http://127.0.0.1:5680/webhook/seguimiento -H "content-type: application/json" -d "{}"');
+  console.log('Informe a mano:      ' + curl + ' -X POST http://127.0.0.1:5680/webhook/reporte -H "content-type: application/json" -d "{}"');
   console.log('Ctrl+C para apagar todo.');
   const salir = async () => {
     estatico.close();

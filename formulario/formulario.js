@@ -53,6 +53,7 @@ function webhookPermitido(parametro, porDefecto, paginaActual) {
 
   function celularValido(texto) {
     if (/[^0-9+()\s.-]/.test(texto)) return false;
+    if ((texto.match(/\+/g) || []).length > 1) return false; // igual que el flujo: un solo «+»
     var d = texto.replace(/[^0-9]/g, '');
     var conMas = texto.indexOf('+') >= 0;
     if (conMas && (texto.replace(/\s/g, '').indexOf('+') !== 0 || d.length !== 12 || d.indexOf('57') !== 0)) return false;

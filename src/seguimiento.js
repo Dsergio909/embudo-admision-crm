@@ -19,6 +19,14 @@ function diasEntre(desde, hasta) {
   return Math.round((b - a) / 86400000);
 }
 
+// '2027-01-20' sí; '2027-99-99' o '2027-02-31' no. Date.parse acepta el 31 de febrero (lo pasa a
+// marzo), por eso se compara la fecha de vuelta con la que llegó.
+function esFechaDeCalendario(texto) {
+  if (typeof texto !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
+  const ms = Date.parse(texto + 'T00:00:00Z');
+  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === texto;
+}
+
 function hoyBogota(ahoraMs) {
   return diaBogota(new Date(ahoraMs).toISOString());
 }
@@ -39,6 +47,8 @@ function etapaPorHubspotId(etapas, hubspotId) {
 // (entró a la etapa o se le mandó el último recordatorio) y no ha recibido el máximo.
 // Así, correrlo dos veces el mismo día no repite nada: el segundo cálculo da 0 días.
 function evaluarNegocio(negocio, hoy, config) {
+  // Sin una fecha de corte real no se puede contar días: no se recuerda nada.
+  if (!esFechaDeCalendario(hoy)) return { id: negocio.id, recordar: false, motivo: 'fecha_hoy_invalida' };
   const p = negocio.properties || {};
   const etapa = etapaPorHubspotId(config.etapas, p.dealstage);
   if (!etapa || !etapa.abierta) return { recordar: false, motivo: 'etapa_cerrada' };
@@ -52,7 +62,7 @@ function evaluarNegocio(negocio, hoy, config) {
   const diasQuieto = diasEntre(entrada, hoy);
   const diasDesdeBase = diasEntre(base, hoy);
   const resumen = { id: negocio.id, etapa: etapa.nombre, dias_quieto: diasQuieto, enviados };
-  if (hoy && ultimo === hoy) return { ...resumen, recordar: false, motivo: 'ya_se_envio_hoy' };
+  if (ultimo === hoy) return { ...resumen, recordar: false, motivo: 'ya_se_envio_hoy' };
   if (enviados >= config.maximo_recordatorios) return { ...resumen, recordar: false, motivo: 'maximo_alcanzado' };
   if (diasDesdeBase <= config.dias_quieto_para_recordar) return { ...resumen, recordar: false, motivo: 'aun_no' };
   return { ...resumen, recordar: true, motivo: 'quieto', numero: enviados + 1 };
@@ -143,7 +153,7 @@ function calcularIndicadores(negocios, etapas, fecha) {
 /* exportar-inicio */
 if (typeof module !== 'undefined') {
   module.exports = {
-    diaBogota, diasEntre, hoyBogota, propiedadEntrada, propiedadSalida, etapaPorHubspotId,
+    diaBogota, diasEntre, esFechaDeCalendario, hoyBogota, propiedadEntrada, propiedadSalida, etapaPorHubspotId,
     evaluarNegocio, correoDeClave, mediana, redondear, negociosDePaginas, calcularIndicadores,
   };
 }

@@ -93,15 +93,19 @@ test('receptor SMTP: guarda .eml, .html y una línea con el asunto decodificado'
     'Hola =C3=B1and=C3=BA', '--xx', 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '',
     Buffer.from('<p>Hola ñandú</p>').toString('base64'), '--xx--', '',
   ].join('\r\n');
-  await new Promise((ok, mal) => {
-    const s = connect(puerto, '127.0.0.1');
-    const pasos = ['EHLO prueba', 'MAIL FROM:<a@ejemplo.test>', 'RCPT TO:<b@ejemplo.test>', 'DATA', mensaje + '\r\n.', 'QUIT'];
-    let i = 0;
-    s.on('data', () => { if (i < pasos.length) s.write(pasos[i++] + '\r\n'); });
-    s.on('end', ok);
-    s.on('error', mal);
-  });
-  await receptor.cerrar();
+  // Si la conexión falla (por ejemplo, un entorno que bloquea el puerto local), el receptor se cierra igual.
+  try {
+    await new Promise((ok, mal) => {
+      const s = connect(puerto, '127.0.0.1');
+      const pasos = ['EHLO prueba', 'MAIL FROM:<a@ejemplo.test>', 'RCPT TO:<b@ejemplo.test>', 'DATA', mensaje + '\r\n.', 'QUIT'];
+      let i = 0;
+      s.on('data', () => { if (i < pasos.length) s.write(pasos[i++] + '\r\n'); });
+      s.on('end', ok);
+      s.on('error', mal);
+    });
+  } finally {
+    await receptor.cerrar();
+  }
   const linea = JSON.parse(readFileSync(join(carpeta, 'bandeja.jsonl'), 'utf8').trim());
   assert.equal(linea.asunto, 'Admisión');
   assert.deepEqual(linea.para, ['b@ejemplo.test']);
