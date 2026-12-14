@@ -77,7 +77,7 @@ npm test          # 66 pruebas, tarda unos segundos
 npm run e2e       # la prueba completa con n8n de verdad
 ```
 
-Ojo con el tiempo: la primera vez `npx` descarga n8n 2.49.9 y, con la caché vacía, la prueba completa tardó unos 8 minutos en mi PC (n8n quedó listo a los 389 segundos). Después, `npm run e2e` tarda menos de 5 minutos (entre 3 y 4 en mis corridas).
+Ojo con el tiempo: la primera vez `npx` descarga n8n 2.49.9 y, con la caché vacía, la prueba completa tardó unos 8 minutos en mi PC (n8n quedó listo a los 389 segundos). Después, `npm run e2e` tarda menos de 5 minutos (185 y 245 segundos en mis dos últimas corridas).
 
 Para usar el formulario a mano:
 
@@ -91,7 +91,7 @@ Puertos que usa: 5680 (n8n), 5700 (proceso interno de n8n), 5710 (simulador), 57
 
 ## Qué probé y cómo
 
-Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`, que los escriben las pruebas. Ojo con la fecha: la última prueba completa (`npm run e2e`) es del 12-dic-2026, anterior a los cambios del 14-dic (commit 0741b54 y los que vinieron después). Esos cambios solo están probados con `npm test`; con n8n de verdad, todavía no.
+Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`, que los escriben las pruebas. La última prueba completa (`npm run e2e`) es del 14-dic-2026, ya con los cambios de ese día (commit 0741b54 y los que vinieron después), con n8n 2.49.9: 60 de 60 filas como se esperaba y 46 cifras comparadas con 0 diferencias. Duró 245 segundos.
 
 **Las 60 solicitudes.** `datos/solicitudes_ficticias.csv` trae 60 filas en formato español (punto y coma y fechas dd/mm/aaaa, como sale de Excel) y una columna `esperado` con lo que debe pasar con cada una. La prueba las manda una por una por el webhook y revisa la respuesta, HubSpot, Airtable y la bandeja de correo:
 - 38 nuevas: 38 contactos, 38 negocios asociados, 38 filas en Airtable y 38 correos.

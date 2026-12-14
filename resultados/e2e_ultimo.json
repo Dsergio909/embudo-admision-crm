@@ -1,6 +1,6 @@
 {
   "version_n8n": "2.49.9",
-  "fecha": "2026-12-12T22:39:51.700Z",
+  "fecha": "2026-12-14T22:03:31.666Z",
   "pasos": {
     "filas": {
       "total": 60,
@@ -684,7 +684,8 @@
             "llegaron": 45,
             "conversion": null,
             "mediana_dias": 2.6,
-            "salieron": 36
+            "salieron": 36,
+            "fechas_invertidas": 0
           },
           {
             "clave": "contactado",
@@ -694,7 +695,8 @@
             "llegaron": 36,
             "conversion": 0.8,
             "mediana_dias": 4.1,
-            "salieron": 23
+            "salieron": 23,
+            "fechas_invertidas": 0
           },
           {
             "clave": "pago_pendiente",
@@ -704,7 +706,8 @@
             "llegaron": 18,
             "conversion": 0.5,
             "mediana_dias": 3.1,
-            "salieron": 7
+            "salieron": 7,
+            "fechas_invertidas": 0
           },
           {
             "clave": "matriculado",
@@ -714,7 +717,8 @@
             "llegaron": 7,
             "conversion": 0.389,
             "mediana_dias": null,
-            "salieron": 0
+            "salieron": 0,
+            "fechas_invertidas": 0
           },
           {
             "clave": "no_continua",
@@ -724,7 +728,8 @@
             "llegaron": null,
             "conversion": null,
             "mediana_dias": null,
-            "salieron": 0
+            "salieron": 0,
+            "fechas_invertidas": 0
           }
         ]
       }
@@ -820,6 +825,6 @@
     "negocios": 0
   },
   "ok": true,
-  "duracion_segundos": 185,
+  "duracion_segundos": 245,
   "linea": "E2E: 60/60 filas como se esperaba · idempotencia OK · privacidad OK · simultáneo OK · fallos OK · seguimiento OK · cuadre OK · casos borde OK"
 }
