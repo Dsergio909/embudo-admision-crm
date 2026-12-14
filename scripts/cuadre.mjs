@@ -25,7 +25,7 @@ export function recalcular(estadoSimulador, etapasConfig, pipelineId = 'default'
   const enEmbudo = etapasConfig.etapas.filter((e) => e.embudo).map((e) => e.hubspot_id);
   const salida = {};
   for (const id of orden) {
-    salida[id] = { conteo: 0, llegaron: null, conversion: null, duraciones: [] };
+    salida[id] = { conteo: 0, llegaron: null, conversion: null, duraciones: [], fechas_invertidas: 0 };
   }
   // Negocios en una etapa que no está en config/etapas.json: no se cuentan en ninguna fila y salen como diferencia.
   const fueraDeConfig = {};
@@ -37,7 +37,11 @@ export function recalcular(estadoSimulador, etapasConfig, pipelineId = 'default'
       const entro = p['hs_v2_date_entered_' + id];
       const salio = p['hs_v2_date_exited_' + id];
       const dias = (new Date(salio) - new Date(entro)) / DIA_MS;
-      if (entro && salio && Number.isFinite(dias)) salida[id].duraciones.push(dias);
+      if (entro && salio && Number.isFinite(dias)) {
+        // Mismo criterio que src/seguimiento.js: una duración negativa no entra a la mediana.
+        if (dias >= 0) salida[id].duraciones.push(dias);
+        else salida[id].fechas_invertidas += 1;
+      }
     }
   }
   // Llegó a una etapa del embudo quien tiene fecha de entrada en ella o en alguna posterior del embudo.
@@ -68,6 +72,7 @@ export function recalcular(estadoSimulador, etapasConfig, pipelineId = 'default'
       conversion: salida[e.hubspot_id].conversion,
       mediana_dias: med === null ? null : Math.round(med * 10) / 10,
       salieron: d.length,
+      fechas_invertidas: salida[e.hubspot_id].fechas_invertidas,
     };
   });
   return { total_negocios: negocios.length, etapas: filas, etapas_fuera_de_config: fueraDeConfig };

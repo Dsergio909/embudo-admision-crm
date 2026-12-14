@@ -162,3 +162,29 @@ test('las fechas visibles salen en dd/mm/aaaa', () => {
   const r = plantillas.correoRecordatorio({ nombres: 'Ana', negocio_id: '1', cohorte: 'INC-2027-01', etapa: 'Contactado', dias: 4, numero: 1, maximo: 2 });
   assert.ok(r.texto.includes('desde hace 4 días'));
 });
+test('una duración negativa (salida antes que entrada) no entra a la mediana y se cuenta como fecha invertida', () => {
+  const negocios = [
+    { id: '1', properties: { pipeline: 'default', dealstage: 'contactado', hs_v2_date_entered_solicitud_recibida: '2027-03-10T00:00:00Z', hs_v2_date_exited_solicitud_recibida: '2027-03-05T00:00:00Z' } },
+    { id: '2', properties: { pipeline: 'default', dealstage: 'contactado', hs_v2_date_entered_solicitud_recibida: '2027-03-01T00:00:00Z', hs_v2_date_exited_solicitud_recibida: '2027-03-04T00:00:00Z' } },
+  ];
+  const fila = (r) => r.etapas.find((e) => e.clave === 'solicitud_recibida');
+  const n8n = calcularIndicadores(negocios, etapas.etapas, '2027-03-20');
+  assert.equal(fila(n8n).mediana_dias, 3);
+  assert.equal(fila(n8n).salieron, 1);
+  assert.equal(fila(n8n).fechas_invertidas, 1);
+  const recalculo = recalcular({ hubspot: { negocios } }, etapas);
+  assert.equal(fila(recalculo).mediana_dias, 3);
+  assert.equal(fila(recalculo).fechas_invertidas, 1);
+  assert.deepEqual(compararIndicadores(n8n, recalculo).diferencias, []);
+});
+
+test('evaluarNegocio con hoy nulo no dice que ya se envió hoy', () => {
+  const r = evaluarNegocio(negocio({ recordatorios_enviados: '1' }), null, CONFIG);
+  assert.notEqual(r.motivo, 'ya_se_envio_hoy');
+});
+
+test('calcularIndicadores no se rompe con un negocio sin properties', () => {
+  const r = calcularIndicadores([{ id: '9' }], etapas.etapas, '2027-01-20');
+  assert.equal(r.total_negocios, 1);
+  assert.ok(r.etapas.every((e) => e.conteo === 0));
+});

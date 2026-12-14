@@ -170,12 +170,20 @@ def main() -> int:
 
     SALIDA.mkdir(parents=True, exist_ok=True)
     angulos = [args.angulo] if args.angulo else list(ANGULOS)
+    fallidos = []
     for clave in angulos:
         angulo = ANGULOS[clave]
         print(f"Revisando: {angulo['titulo']} con {args.modelo}…", flush=True)
         inicio = time.time()
         texto = leer_archivos(angulo["archivos"])
-        respuesta = preguntar(args.modelo, f"{angulo['pregunta']}\n\n{FORMATO}\n\nArchivos (con número de línea):\n\n{texto}")
+        mensaje_angulo = f"{angulo['pregunta']}\n\n{FORMATO}\n\nArchivos (con número de línea):\n\n{texto}"
+        respuesta = preguntar(args.modelo, mensaje_angulo)
+        if not respuesta.strip():
+            print("  respuesta vacía, reintento una vez…", flush=True)
+            respuesta = preguntar(args.modelo, mensaje_angulo)
+        if not respuesta.strip():
+            respuesta = "ERROR: el modelo no respondió"
+            fallidos.append(clave)
         segundos = round(time.time() - inicio)
         destino = SALIDA / f"{clave}.md"
         destino.write_text(
@@ -187,6 +195,10 @@ def main() -> int:
             encoding="utf-8",
         )
         print(f"  listo en {segundos} s: {destino.relative_to(RAIZ)}")
+    print(f"Resumen: {len(angulos) - len(fallidos)} de {len(angulos)} ángulos con respuesta, {len(fallidos)} fallidos.")
+    if fallidos:
+        print("Ángulos fallidos (el modelo no respondió): " + ", ".join(fallidos))
+        return 1
     return 0
 
 

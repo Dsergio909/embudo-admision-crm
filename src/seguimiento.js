@@ -52,7 +52,7 @@ function evaluarNegocio(negocio, hoy, config) {
   const diasQuieto = diasEntre(entrada, hoy);
   const diasDesdeBase = diasEntre(base, hoy);
   const resumen = { id: negocio.id, etapa: etapa.nombre, dias_quieto: diasQuieto, enviados };
-  if (ultimo === hoy) return { ...resumen, recordar: false, motivo: 'ya_se_envio_hoy' };
+  if (hoy && ultimo === hoy) return { ...resumen, recordar: false, motivo: 'ya_se_envio_hoy' };
   if (enviados >= config.maximo_recordatorios) return { ...resumen, recordar: false, motivo: 'maximo_alcanzado' };
   if (diasDesdeBase <= config.dias_quieto_para_recordar) return { ...resumen, recordar: false, motivo: 'aun_no' };
   return { ...resumen, recordar: true, motivo: 'quieto', numero: enviados + 1 };
@@ -98,14 +98,20 @@ function negociosDePaginas(paginas) {
 function calcularIndicadores(negocios, etapas, fecha) {
   const embudo = etapas.filter((e) => e.embudo);
   const filas = etapas.map((etapa) => {
-    const conteo = negocios.filter((n) => n.properties.dealstage === etapa.hubspot_id).length;
+    const conteo = negocios.filter((n) => (n.properties || {}).dealstage === etapa.hubspot_id).length;
     const duraciones = [];
+    let fechasInvertidas = 0;
     for (const n of negocios) {
-      const entro = n.properties[propiedadEntrada(etapa.hubspot_id)];
-      const salio = n.properties[propiedadSalida(etapa.hubspot_id)];
+      const p = n.properties || {};
+      const entro = p[propiedadEntrada(etapa.hubspot_id)];
+      const salio = p[propiedadSalida(etapa.hubspot_id)];
       const dias = (Date.parse(salio) - Date.parse(entro)) / 86400000;
       // Una fecha que no se puede leer no entra a la mediana (daría NaN y la dañaría).
-      if (entro && salio && Number.isFinite(dias)) duraciones.push(dias);
+      // Una duración negativa (salió antes de entrar) es un problema de datos: no entra a la mediana y se cuenta aparte.
+      if (entro && salio && Number.isFinite(dias)) {
+        if (dias >= 0) duraciones.push(dias);
+        else fechasInvertidas += 1;
+      }
     }
     return {
       clave: etapa.clave,
@@ -116,12 +122,13 @@ function calcularIndicadores(negocios, etapas, fecha) {
       conversion: null,
       mediana_dias: redondear(mediana(duraciones), 1),
       salieron: duraciones.length,
+      fechas_invertidas: fechasInvertidas,
     };
   });
   embudo.forEach((etapa, i) => {
     const posteriores = embudo.slice(i).map((e) => e.hubspot_id);
     const llegaron = negocios.filter((n) =>
-      posteriores.some((id) => n.properties[propiedadEntrada(id)] || n.properties.dealstage === id)
+      posteriores.some((id) => (n.properties || {})[propiedadEntrada(id)] || (n.properties || {}).dealstage === id)
     ).length;
     const fila = filas.find((f) => f.clave === etapa.clave);
     fila.llegaron = llegaron;

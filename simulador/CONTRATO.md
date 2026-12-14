@@ -34,7 +34,7 @@ Confirmado en la documentación:
 - La asociación negocio → contacto usa `associationTypeId` 3 con categoría `HUBSPOT_DEFINED`.
 - La búsqueda devuelve máximo 200 por página y avisa que los registros nuevos pueden tardar «unos momentos» en aparecer. Límite de 5 solicitudes por segundo.
 - Una propiedad se vuelve única con `hasUniqueValue: true`.
-- Límite de apps privadas en las cuentas gratis y Starter: 100 solicitudes cada 10 segundos.
+- Límite de la API de HubSpot en las cuentas gratis y Starter (por app): 100 solicitudes cada 10 segundos.
 
 **SIN CONFIRMAR:**
 - El texto exacto del 409 al crear un contacto repetido («Contact already exists. Existing ID: N»). Solo aparece en la comunidad de HubSpot. Por eso el flujo no lee ese texto: si crear falla, actualiza por correo.

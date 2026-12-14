@@ -18,7 +18,7 @@ Las solicitudes llegan por un formulario y alguien las copia a mano a una hoja d
 
 **1. Entrada (`workflows/01_entrada.json`).** El formulario manda la solicitud a un webhook de n8n, que es una dirección que recibe datos. n8n la valida, la normaliza y la califica con puntos visibles (A, B o C). Si todo está bien:
 - crea o actualiza el contacto en HubSpot (sin duplicar por correo),
-- crea un negocio en el pipeline «Admisiones», asociado al contacto,
+- crea un negocio en el pipeline «Admisiones» (pipeline: el embudo de etapas por las que pasa cada solicitud en HubSpot), asociado al contacto,
 - copia al aspirante en Airtable,
 - y manda el correo de confirmación con el número de solicitud.
 
@@ -73,7 +73,7 @@ Necesitas **Node 24** y Git; para `npm run capturas`, también Edge o Chrome. No
 ```bash
 git clone https://github.com/Dsergio909/embudo-admision-crm.git
 cd embudo-admision-crm
-npm test          # 57 pruebas, tarda unos segundos
+npm test          # 60 pruebas, tarda unos segundos
 npm run e2e       # la prueba completa con n8n de verdad
 ```
 
@@ -115,7 +115,7 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 
 **El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 35 de 35 controles como se esperaba.
 
-**Pruebas unitarias.** `npm test` corre 57 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en Linux en cada envío, junto con las de `proceso/`. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
+**Pruebas unitarias.** `npm test` corre 60 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en Linux en cada envío, junto con las de `proceso/`. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
 
 ## Cómo está armado
 
@@ -159,7 +159,7 @@ Algunas decisiones:
 
 > Quería armar un proceso de admisión de punta a punta, como el de cualquier instituto que recibe solicitudes por un formulario. Lo normal es que alguien las copie a un Excel, y ahí empiezan los problemas: repetidas, datos mal escritos y gente a la que nadie le respondió.
 >
-> Entonces lo automaticé con n8n. La solicitud entra por un webhook, se valida y se califica, y queda en HubSpot como contacto y como negocio en un pipeline de admisiones. Se copia a Airtable y a la persona le llega un correo con su número. Lo que no cuadra, por ejemplo una cohorte sin cupos o alguien que no autorizó sus datos, no se pierde: va a una cola de revisión con el motivo.
+> Entonces lo automaticé con n8n. La solicitud entra por un webhook, se valida y se califica, y queda en HubSpot como contacto y como negocio en un pipeline (embudo de etapas) de admisiones. Se copia a Airtable y a la persona le llega un correo con su número. Lo que no cuadra, por ejemplo una cohorte sin cupos o alguien que no autorizó sus datos, no se pierde: va a una cola de revisión con el motivo.
 >
 > Lo que más me importaba es que no se duplicara nada y que no se perdiera nada. Por eso lo probé contra un simulador de HubSpot y Airtable que armé con la documentación oficial: mandé 60 solicitudes con el resultado esperado de cada una, las mandé dos veces, mandé la misma al tiempo y metí fallos de las API. Las 60 quedaron bien.
 >
