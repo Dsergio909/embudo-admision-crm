@@ -27,3 +27,6 @@ Thumbs.db
 
 # Corrida del e2e con fallas (la buena queda en resultados/e2e_ultimo.json)
 resultados/e2e_fallido.json
+
+# Cache de Python (lo deja py_compile al comprobar revision/revisar_ia_local.py)
+__pycache__/
