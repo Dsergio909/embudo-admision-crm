@@ -10,7 +10,7 @@ import { crearSimulador, BASE_SIMULADA } from '../simulador/servidor.mjs';
 import { leerCsv } from '../scripts/lib/csv.mjs';
 import { PROPIEDADES, TABLAS } from '../scripts/lib/esquema.mjs';
 import { crearIntermediario, resumirError } from '../scripts/lib/intermediario.mjs';
-import { leerArgumentos, elegirSolicitudes, validarPlan, validarEntorno, serializarSeguro, revisarPreparacion, TOPE_REAL } from '../scripts/fase_b.mjs';
+import { leerArgumentos, elegirSolicitudes, validarPlan, validarEntorno, serializarSeguro, revisarPreparacion, TOPE_REAL, correoParaEnviar, cuerpoSolicitud, caminosEsperados, esCorreoDePrueba, esDominioReservado } from '../scripts/fase_b.mjs';
 import { crearPedidor, cuadrePorApi } from '../scripts/cuadre_real.mjs';
 import { recalcular } from '../scripts/cuadre.mjs';
 
@@ -67,6 +67,47 @@ test('se niega si una solicitud elegida no trae un correo @ejemplo.test', () => 
   const s023 = FILAS.find((f) => f.id === 'S023');
   assert.ok(validarPlan({ modo: 'simulador' }, [s023]).some((e) => e.includes('S023')));
   assert.deepEqual(validarPlan(real, [FILAS[3]]), []);
+});
+
+test('con cuentas reales el correo sale como @example.com; con el simulador sale igual que en el CSV', () => {
+  // HubSpot real rechaza .test (400 INVALID_EMAIL, piloto del 14-dic-2026); example.com es reservado (RFC 2606).
+  const s004 = FILAS.find((f) => f.id === 'S004');
+  const real = cuerpoSolicitud(s004, 'cuentas_reales');
+  assert.equal(real.correo, s004.correo.replace('@ejemplo.test', '@example.com'));
+  assert.match(real.correo, /@example\.com$/);
+  assert.ok(esDominioReservado(real.correo));
+  assert.deepEqual({ ...real, correo: s004.correo }, cuerpoSolicitud(s004, 'simulador'));
+  assert.equal(cuerpoSolicitud(s004, 'simulador').correo, s004.correo);
+  // Solo cambia el dominio: las mayúsculas y espacios que prueban la normalización del flujo se quedan.
+  assert.equal(correoParaEnviar(' Sara.Pena.21@EJEMPLO.TEST ', 'cuentas_reales'), ' Sara.Pena.21@example.com ');
+  for (const f of FILAS.filter((x) => esCorreoDePrueba(x.correo))) assert.ok(!/ejemplo\.test/i.test(correoParaEnviar(f.correo, 'cuentas_reales')), f.id);
+});
+
+test('con el cambio de dominio, la guarda sigue rechazando un correo de un dominio no reservado', () => {
+  const s004 = FILAS.find((f) => f.id === 'S004');
+  const gmail = { ...s004, id: 'X002', correo: 'fulano.inventado.99@gmail.com' };
+  assert.equal(correoParaEnviar(gmail.correo, 'cuentas_reales'), gmail.correo);
+  assert.ok(validarPlan({ modo: 'cuentas_reales' }, [s004, gmail]).some((e) => e.includes('X002') && !e.includes('S004')));
+  assert.ok(!esDominioReservado(gmail.correo));
+  assert.deepEqual(validarPlan({ modo: 'cuentas_reales' }, [s004]), []);
+});
+
+test('con el cambio de dominio, la solicitud repetida de la tanda sigue siendo repetida', () => {
+  const s009 = FILAS.find((f) => f.id === 'S009');
+  assert.equal(s009.esperado, 'duplicado');
+  const tanda = elegirSolicitudes({ tanda: 'S001-S012' }, FILAS).elegidas;
+  const primera = tanda.find((f) => f.id !== 'S009' && f.correo.trim().toLowerCase() === s009.correo.trim().toLowerCase() && f.cohorte === s009.cohorte);
+  assert.ok(primera, 'S009 repite el correo y la cohorte de otra solicitud de la tanda');
+  for (const modo of ['cuentas_reales', 'simulador']) {
+    const caminos = caminosEsperados(tanda, modo);
+    assert.equal(caminos[tanda.indexOf(s009)], 'repetida', modo);
+    assert.equal(caminos[tanda.indexOf(primera)], 'nueva', modo);
+    assert.deepEqual(caminos, caminosEsperados(tanda, 'simulador'));
+  }
+  // El flujo normaliza el correo (minúsculas, sin espacios): las dos llegan con la misma clave_solicitud.
+  const norm = (f) => cuerpoSolicitud(f, 'cuentas_reales').correo.trim().toLowerCase();
+  assert.equal(norm(s009), norm(primera));
+  assert.match(norm(s009), /@example\.com$/);
 });
 
 test('se niega con un SMTP que no es local o un remitente que no es de dominio reservado', () => {

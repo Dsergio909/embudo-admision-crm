@@ -38,7 +38,7 @@ Confirmado en la documentación:
 
 Comprobado contra una cuenta gratis real el 14-dic-2026 (una llamada cada uno):
 - `batch/read` por `clave_solicitud` con una clave que no existe responde 207, `results` vacío y un error `OBJECT_NOT_FOUND`. Igual que el simulador.
-- **Diferencia con el simulador:** crear un contacto con un correo `@ejemplo.test` responde 400 `VALIDATION_ERROR` con `INVALID_EMAIL` en la propiedad `email`. HubSpot no acepta el dominio `.test`; el simulador sí lo acepta. Todavía no está corregido: falta decidir qué dominio de prueba usar (ver «Fase B» en el README).
+- **Diferencia conocida con el simulador:** crear un contacto con un correo `@ejemplo.test` responde 400 `VALIDATION_ERROR` con `INVALID_EMAIL` en la propiedad `email`. HubSpot no acepta el dominio `.test`; el simulador sí lo acepta. La atrapó el piloto de la fase B. No se cambió el simulador ni los datos: todos los datos ficticios, las capturas y la prueba completa usan `@ejemplo.test`, y cambiarlos obligaría a rehacerlos sin ganar nada en lo que el simulador prueba (el flujo trata igual cualquier correo bien formado). En su lugar, `scripts/fase_b.mjs`, solo con `--cuentas-reales`, manda cada correo `@ejemplo.test` como `@example.com` (reservado por IANA para ejemplos, RFC 2606; no recibe correo), con una sola función (`correoParaEnviar`) que usan la guarda de correos de prueba, la detección de la solicitud repetida y el cuerpo que va al webhook. Las pruebas están en `pruebas/fase_b.test.mjs`.
 - `PATCH /contacts/{correo}?idProperty=email` de un correo que no existe responde 404 con `message: resource not found` y sin `category`.
 
 **SIN CONFIRMAR:**

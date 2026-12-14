@@ -73,7 +73,7 @@ Necesitas **Node 24** y Git; para `npm run capturas`, también Edge o Chrome. No
 ```bash
 git clone https://github.com/Dsergio909/embudo-admision-crm.git
 cd embudo-admision-crm
-npm test          # 75 pruebas, tarda unos segundos
+npm test          # 78 pruebas, tarda unos segundos
 npm run e2e       # la prueba completa con n8n de verdad
 ```
 
@@ -91,7 +91,9 @@ Puertos que usa: 5680 (n8n), 5700 (proceso interno de n8n), 5710 (simulador), 57
 
 ## Fase B: cuentas reales
 
-**Contra las cuentas reales solo ha corrido el piloto de una solicitud, y no pasó.** El 14-dic-2026, S004 (válida, se esperaba «nueva») quedó en revisión como error técnico. La causa: HubSpot responde 400 `VALIDATION_ERROR` / `INVALID_EMAIL` al crear un contacto con un correo `@ejemplo.test`; el simulador sí lo aceptaba. El flujo hizo lo que tenía que hacer con ese fallo: reintentó, intentó actualizar por correo (404, porque el contacto no existe) y dejó la solicitud en `Revision_manual` con el detalle del error. No se creó ningún contacto ni negocio. Falta decidir qué dominio de prueba usar en vez de `.test`; hasta entonces, la tanda no tiene sentido. Lo que sí corrió completo es el mismo programa contra el simulador (cifras abajo).
+**Contra las cuentas reales han corrido dos pilotos de una solicitud: el primero falló y el segundo pasó. La tanda todavía no ha corrido.** El 14-dic-2026, el primer piloto con S004 (válida, se esperaba «nueva») quedó en revisión como error técnico. La causa: HubSpot responde 400 `VALIDATION_ERROR` / `INVALID_EMAIL` al crear un contacto con un correo `@ejemplo.test`; el simulador sí lo aceptaba. Es una diferencia entre el simulador y la API real, y la atrapó el piloto. El flujo hizo lo que tenía que hacer con ese fallo: reintentó, intentó actualizar por correo (404, porque el contacto no existe) y dejó la solicitud en `Revision_manual` con el detalle del error. No se creó ningún contacto ni negocio.
+
+No cambié los datos ficticios ni el simulador (todo lo demás del repo usa `@ejemplo.test`). Con `--cuentas-reales`, `fase_b.mjs` manda cada correo `@ejemplo.test` como `@example.com`, un dominio reservado para ejemplos (RFC 2606) que no recibe correo; contra el simulador lo manda tal cual. La diferencia quedó anotada en [simulador/CONTRATO.md](simulador/CONTRATO.md). Con ese cambio, el segundo piloto con S004 (el mismo día) pasó: camino «nueva», como se esperaba, 4 llamadas a HubSpot y 4 a Airtable sin ninguna respuesta fuera de 2xx, y 1 correo de confirmación en el receptor local, a `@example.com`. Con la revisión previa de la cuenta, la corrida gastó 7 llamadas de HubSpot y 6 de Airtable (`resultados/fase_b_2026-12-14.json`, corrida 2). Lo que sí corrió completo es el mismo programa contra el simulador (cifras abajo).
 
 En esa revisión también comprobé, con una lectura, que `batch/read` responde 207 con `results` vacío cuando la clave del negocio no existe, igual que el simulador.
 
@@ -110,7 +112,7 @@ Si el pipeline es `default`, `preparar:hubspot` no cambia sus etapas sin `--reem
 
 Lo que cuida:
 - Como mucho 15 solicitudes por corrida con cuentas reales.
-- Solo correos `@ejemplo.test` en las solicitudes. El remitente y el buzón del equipo tienen que ser de un dominio reservado para pruebas. El correo va solo al receptor local (`127.0.0.1:5725`): si `SMTP_HOST` no es de esta máquina, no arranca.
+- Solo correos `@ejemplo.test` en las solicitudes. Con `--cuentas-reales` cada uno sale como `@example.com` (ver arriba por qué); contra el simulador sale tal cual. El remitente y el buzón del equipo tienen que ser de un dominio reservado para pruebas. El correo va solo al receptor local (`127.0.0.1:5725`): si `SMTP_HOST` no es de esta máquina, no arranca.
 - Todas las llamadas de n8n pasan por un intermediario (proxy) local en el puerto 5712. Las cuenta una por una, reintentos incluidos, y rechaza cualquier `DELETE`: nada se borra en las cuentas.
 - Una solicitud a la vez, y n8n con una sola ejecución a la vez. Los flujos 02 y 03 no corren por horario mientras dura la fase B.
 - Apaga n8n, el receptor y el intermediario al terminar, también si algo falla.
@@ -149,7 +151,7 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 
 **El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 35 de 35 controles como se esperaba.
 
-**Pruebas unitarias.** `npm test` corre 75 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, las guardas de la fase B, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en Linux en cada envío, junto con las de `proceso/`. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
+**Pruebas unitarias.** `npm test` corre 78 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, las guardas de la fase B, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en Linux en cada envío, junto con las de `proceso/`. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
 
 ## Cómo está armado
 
@@ -176,7 +178,7 @@ Algunas decisiones:
 
 ## Lo que todavía no
 
-- **Con cuentas reales solo corrió un piloto de una solicitud, y falló:** HubSpot no acepta correos `@ejemplo.test` (ver «Fase B»). Todo lo demás corre contra el simulador. Lo armé leyendo la documentación oficial, pero hay cosas que la documentación no dice y están marcadas como sin confirmar en [simulador/CONTRATO.md](simulador/CONTRATO.md). Por ejemplo, el nombre exacto de las propiedades con la fecha de entrada a cada etapa, o si el plan gratis de HubSpot deja crear una propiedad única.
+- **Con cuentas reales solo han corrido dos pilotos de una solicitud:** el primero falló porque HubSpot no acepta correos `@ejemplo.test`, y el segundo, con el correo como `@example.com`, pasó (ver «Fase B»). La tanda, el seguimiento, el reporte y el cuadre contra las cuentas reales todavía no han corrido. Lo armé leyendo la documentación oficial, pero hay cosas que la documentación no dice y están marcadas como sin confirmar en [simulador/CONTRATO.md](simulador/CONTRATO.md). Por ejemplo, el nombre exacto de las propiedades con la fecha de entrada a cada etapa, o si el plan gratis de HubSpot deja crear una propiedad única.
 - **El webhook no tiene protección contra spam.** Cualquiera que conozca la dirección puede mandar solicitudes. Para publicarlo haría falta un captcha o un límite por dirección.
 - **La cola de revisión no se cierra sola.** Si una solicitud falló y luego entró bien, su fila en `Revision_manual` sigue como pendiente.
 - **Un correo que falla se reintenta, pero no solo.** El recordatorio vuelve a salir en la siguiente corrida y el resumen en otra corrida del mismo día. La confirmación queda pendiente en Airtable y sale cuando la persona reenvía la ficha; mientras tanto ve que su solicitud quedó en revisión, aunque ya está en el CRM. Si el correo sale pero falla la anotación de después, la persona puede recibir ese correo dos veces: preferí eso a que no le llegue.

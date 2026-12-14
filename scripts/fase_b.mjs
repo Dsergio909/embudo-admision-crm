@@ -14,7 +14,8 @@
 // Qué cuida:
 // - Con cuentas reales, como mucho 15 solicitudes por corrida (plan gratis de Airtable).
 // - Solo correos @ejemplo.test en las solicitudes; remitente y equipo de dominio reservado; el correo sale solo
-//   al receptor local (127.0.0.1:5725), nunca a un servidor de internet.
+//   al receptor local (127.0.0.1:5725), nunca a un servidor de internet. Con cuentas reales, @ejemplo.test se
+//   manda como @example.com, porque HubSpot no acepta .test (ver correoParaEnviar).
 // - Antes de mandar nada, revisa leyendo (sin escribir) que la cuenta tenga etapas, propiedades y tablas.
 //   No prepara nada: si falta algo, dice qué comando correr.
 // - Todas las llamadas de n8n pasan por un intermediario local que las cuenta y rechaza cualquier DELETE.
@@ -99,22 +100,32 @@ export function elegirSolicitudes(opciones, filas) {
 const correoNormal = (c) => String(c || '').trim().toLowerCase();
 export const esCorreoDePrueba = (c) => /^[^@\s]+@ejemplo\.test$/.test(correoNormal(c));
 
+const DOMINIO_RESERVADO = /(\.test|\.example|\.invalid|\.localhost|(^|\.)example\.(com|net|org))$/i;
+export const esDominioReservado = (correo) => {
+  const m = String(correo || '').trim().match(/^[^@\s]+@([^@\s]+)$/);
+  return Boolean(m && DOMINIO_RESERVADO.test(m[1]));
+};
+
+// HubSpot real no acepta el dominio .test (400 VALIDATION_ERROR / INVALID_EMAIL, piloto del 14-dic-2026); el simulador sí.
+// Solo con cuentas reales, el correo @ejemplo.test de los datos se manda como @example.com: reservado por IANA para
+// ejemplos y pruebas (RFC 2606), no recibe correo. Con el simulador no cambia nada. Cualquier otro correo queda igual
+// (y la guarda de validarPlan no lo deja pasar). Solo cambia el dominio: mayúsculas y espacios de la parte de antes
+// de la @ se quedan, porque algunas solicitudes los traen a propósito para probar la normalización del flujo.
+export function correoParaEnviar(correo, modo) {
+  if (modo !== 'cuentas_reales' || !esCorreoDePrueba(correo)) return correo;
+  return String(correo).replace(/@ejemplo\.test(\s*)$/i, '@example.com$1');
+}
+
 export function validarPlan(opciones, elegidas) {
   const errores = [];
   if (opciones.modo === 'cuentas_reales' && elegidas.length > TOPE_REAL) {
     errores.push('Son ' + elegidas.length + ' solicitudes y el tope con cuentas reales es ' + TOPE_REAL + ' por corrida. ' +
       'El plan gratis de Airtable da un número fijo de llamadas al mes (1.000, sin confirmar en su página) y cada solicitud nueva gasta 4, más los reintentos. Parta la tanda.');
   }
-  const ajenos = elegidas.filter((f) => !esCorreoDePrueba(f.correo)).map((f) => f.id);
+  const ajenos = elegidas.filter((f) => !esCorreoDePrueba(f.correo) || !esDominioReservado(correoParaEnviar(f.correo, opciones.modo))).map((f) => f.id);
   if (ajenos.length) errores.push('Estas solicitudes no traen un correo @ejemplo.test y no las mando: ' + ajenos.join(', ') + '.');
   return errores;
 }
-
-const DOMINIO_RESERVADO = /(\.test|\.example|\.invalid|\.localhost|(^|\.)example\.(com|net|org))$/i;
-export const esDominioReservado = (correo) => {
-  const m = String(correo || '').trim().match(/^[^@\s]+@([^@\s]+)$/);
-  return Boolean(m && DOMINIO_RESERVADO.test(m[1]));
-};
 
 // env: las variables con las que van a correr los flujos (en modo real, las de .env).
 export function validarEntorno(env, modo) {
@@ -206,10 +217,11 @@ export function caminoDe(respuesta) {
 
 // Lo que dice la columna «esperado» del CSV, ajustado a esta corrida: una «duplicado» cuya primera vez no va en la
 // selección entra como nueva. No sabe qué hay ya en la cuenta (por ejemplo, el piloto de una corrida anterior).
-export function caminosEsperados(elegidas) {
+// Compara el correo tal como sale (correoParaEnviar), que es el que ven los flujos.
+export function caminosEsperados(elegidas, modo) {
   const vistos = new Set();
   return elegidas.map((f) => {
-    const clave = correoNormal(f.correo) + '|' + f.cohorte;
+    const clave = correoNormal(correoParaEnviar(f.correo, modo)) + '|' + f.cohorte;
     let camino;
     if (f.esperado.startsWith('nuevo')) camino = 'nueva';
     else if (f.esperado === 'duplicado') camino = vistos.has(clave) ? 'repetida' : 'nueva';
@@ -255,6 +267,13 @@ export function serializarSeguro(objeto, secretos = []) {
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const hoyBogota = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Bogota' });
 const CAMPOS_ENVIO = ['nombres', 'apellidos', 'correo', 'celular', 'ciudad', 'cohorte', 'situacion', 'experiencia', 'financia', 'autoriza_datos'];
+
+// Lo que se manda al webhook por cada fila del CSV.
+export function cuerpoSolicitud(fila, modo) {
+  const cuerpo = Object.fromEntries(CAMPOS_ENVIO.map((c) => [c, fila[c]]));
+  cuerpo.correo = correoParaEnviar(fila.correo, modo);
+  return cuerpo;
+}
 
 function correrNode(script, env, argumentos, cwd) {
   return new Promise((ok) => {
@@ -320,7 +339,7 @@ async function main(argv) {
     return 2;
   }
 
-  const caminosPrevistos = caminosEsperados(elegidas);
+  const caminosPrevistos = caminosEsperados(elegidas, opciones.modo);
   const previsto = estimar(caminosPrevistos);
   decir('Modo: ' + (real ? 'CUENTAS REALES' : 'simulador local') + '. Solicitudes: ' + (elegidas.map((f) => f.id).join(', ') || 'ninguna') + '.');
   decir('Estimado para la tanda, sin reintentos: Airtable ' + previsto.airtable + ' y HubSpot ' + previsto.hubspot + ' llamadas' +
@@ -426,7 +445,8 @@ async function main(argv) {
     const enviados = new Set();
     for (let i = 0; i < elegidas.length; i++) {
       const fila = elegidas[i];
-      const correo = correoNormal(fila.correo);
+      const cuerpo = cuerpoSolicitud(fila, opciones.modo);
+      const correo = correoNormal(cuerpo.correo);
       if (enviados.has(correo) && opciones.pausaRepetidaS > 0) {
         decir('  pausa de ' + opciones.pausaRepetidaS + ' s antes de ' + fila.id + ' (correo ya enviado en esta corrida)');
         await esperar(opciones.pausaRepetidaS * 1000);
@@ -434,7 +454,7 @@ async function main(argv) {
       enviados.add(correo);
       const marca = intermediario.marca();
       const correosAntes = leerBandeja(bandeja).length;
-      const r = await webhook('solicitud', Object.fromEntries(CAMPOS_ENVIO.map((c) => [c, fila[c]])));
+      const r = await webhook('solicitud', cuerpo);
       const quieto = await intermediario.esperarQuietud();
       const camino = caminoDe(r);
       const llamadas = intermediario.contarDesde(marca);

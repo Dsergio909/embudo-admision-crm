@@ -96,6 +96,102 @@
         "no_2xx": 6,
         "delete_rechazados": 0
       }
+    },
+    {
+      "fecha": "2026-12-14T23:52:56.204Z",
+      "modo": "cuentas_reales",
+      "version_n8n": "2.49.9",
+      "comando": "fase_b --cuentas-reales --solicitudes S004",
+      "medicion_llamadas": "exacta: cada llamada de n8n y de este script pasa por un intermediario local que la cuenta, reintentos incluidos",
+      "estimado_sin_reintentos": {
+        "airtable": 4,
+        "hubspot": 4,
+        "por_camino": {
+          "nueva": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "repetida": {
+            "airtable": 3,
+            "hubspot": 3
+          },
+          "sin_cupo": {
+            "airtable": 3,
+            "hubspot": 1
+          },
+          "revision_manual": {
+            "airtable": 1,
+            "hubspot": 0
+          }
+        }
+      },
+      "ok": true,
+      "lecturas_previas": {
+        "llamadas": {
+          "hubspot": 3,
+          "airtable": 2,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "faltan": []
+      },
+      "solicitudes": [
+        {
+          "id": "S004",
+          "caso": "valida",
+          "esperado_csv": "nuevo:B",
+          "camino_esperado": "nueva",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "nueva",
+          "coincide": true,
+          "calificacion": "B",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 4,
+            "airtable": 4,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "correos": 1,
+          "termino_quieto": true,
+          "rechazos": []
+        }
+      ],
+      "totales": {
+        "solicitudes": 1,
+        "por_camino": {
+          "nueva": 1
+        },
+        "coinciden_con_lo_esperado": 1,
+        "llamadas": {
+          "hubspot": 7,
+          "airtable": 6,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "destinos_contactados": [
+          "api.airtable.com",
+          "api.hubapi.com"
+        ],
+        "correos": {
+          "total": 1,
+          "confirmaciones": 1,
+          "resumenes": 0,
+          "todos_a_dominio_reservado": true
+        }
+      },
+      "duracion_segundos": 94,
+      "llamadas_en_total": {
+        "hubspot": 7,
+        "airtable": 6,
+        "no_2xx": 0,
+        "delete_rechazados": 0
+      }
     }
   ]
 }
