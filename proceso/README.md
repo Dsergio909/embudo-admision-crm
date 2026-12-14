@@ -12,7 +12,7 @@ El mismo proceso de admisión dibujado dos veces: como se hace a mano y como que
 
 ![Después](imagenes/admision_despues.png)
 
-En los dos hay un pool para el aspirante (caja negra, se comunica por flujos de mensaje) y un pool del instituto con carriles. El antes no tiene carril Sistema porque ahí nada se hace solo. Si la imagen completa queda muy ancha, en `imagenes/` está cada diagrama partido en dos (`_parte1` y `_parte2`) y en SVG.
+En los dos hay un pool (en BPMN, el recuadro de cada participante) para el aspirante (caja negra, se comunica por flujos de mensaje) y un pool del instituto con carriles. El antes no tiene carril Sistema porque ahí nada se hace solo. Si la imagen completa queda muy ancha, en `imagenes/` está cada diagrama partido en dos (`_parte1` y `_parte2`) y en SVG.
 
 ## Cómo abrirlo
 

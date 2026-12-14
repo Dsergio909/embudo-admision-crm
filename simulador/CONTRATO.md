@@ -50,7 +50,7 @@ Confirmado en la documentación:
 Fuentes:
 - Listar registros: https://airtable.com/developers/web/api/list-records
 - Crear registros: https://airtable.com/developers/web/api/create-records
-- Actualizar varios y upsert: https://airtable.com/developers/web/api/update-multiple-records
+- Actualizar varios y upsert (crear o actualizar según un campo clave): https://airtable.com/developers/web/api/update-multiple-records
 - Crear tabla: https://airtable.com/developers/web/api/create-table
 - Crear campo: https://airtable.com/developers/web/api/create-field
 - Esquema de la base: https://airtable.com/developers/web/api/get-base-schema
@@ -61,7 +61,7 @@ Fuentes:
 |---|---|---|
 | Listar con fórmula | `GET /v0/{base}/{tabla}?filterByFormula=` | `records` con `id`, `createdTime`, `fields` (sin los campos vacíos), `pageSize` ≤ 100 y `offset`. |
 | Crear | `POST /v0/{base}/{tabla}` | Valida nombres y tipos de campo. |
-| Upsert | `PATCH /v0/{base}/{tabla}` con `performUpsert.fieldsToMergeOn` | `records`, `createdRecords` y `updatedRecords`. |
+| Upsert (crear o actualizar según un campo clave) | `PATCH /v0/{base}/{tabla}` con `performUpsert.fieldsToMergeOn` | `records`, `createdRecords` y `updatedRecords`. |
 | Crear tabla y campo | `POST /v0/meta/bases/{base}/tables` y `.../tables/{id}/fields` | Al crear un enlace, agrega el campo inverso en la otra tabla. |
 
 Errores: `{"error": {"type", "message"}}`. 404 `NOT_FOUND`, 422 `INVALID_REQUEST_UNKNOWN`, `UNKNOWN_FIELD_NAME`, `INVALID_VALUE_FOR_COLUMN` o `INVALID_FILTER_BY_FORMULA`, 429 `RATE_LIMIT_REACHED`, 500 `SERVER_ERROR`, 401 sin token.
