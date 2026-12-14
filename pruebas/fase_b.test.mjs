@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { crearSimulador, BASE_SIMULADA } from '../simulador/servidor.mjs';
 import { leerCsv } from '../scripts/lib/csv.mjs';
 import { PROPIEDADES, TABLAS } from '../scripts/lib/esquema.mjs';
-import { crearIntermediario } from '../scripts/lib/intermediario.mjs';
+import { crearIntermediario, resumirError } from '../scripts/lib/intermediario.mjs';
 import { leerArgumentos, elegirSolicitudes, validarPlan, validarEntorno, serializarSeguro, revisarPreparacion, TOPE_REAL } from '../scripts/fase_b.mjs';
 import { crearPedidor, cuadrePorApi } from '../scripts/cuadre_real.mjs';
 import { recalcular } from '../scripts/cuadre.mjs';
@@ -114,6 +114,40 @@ test('el intermediario rechaza todo DELETE, cuenta las llamadas y en modo simula
     assert.deepEqual(inter.contarDesde(0), { hubspot: 1, airtable: 0, no_2xx: 1, delete_rechazados: 1 });
     assert.ok(inter.registro.every((r) => !r.ruta.includes(BASE_SIMULADA)), 'La ruta anotada trae la base');
     assert.deepEqual(inter.hosts(), ['127.0.0.1']);
+  } finally {
+    await inter.cerrar();
+  }
+});
+
+test('el intermediario guarda el detalle de las respuestas no 2xx sin correos, claves ni cuerpos enviados', async () => {
+  // Forma de la respuesta real de HubSpot (14-dic-2026) al crear un contacto con un correo .test.
+  const real = JSON.stringify({
+    status: 'error',
+    message: 'Property values were not valid: [{"isValid":false,"message":"La dirección de correo ana.prueba.01@ejemplo.test no es válida","error":"INVALID_EMAIL","name":"email","details":[]}]',
+    correlationId: '00000000-0000-0000-0000-000000000000',
+    category: 'VALIDATION_ERROR',
+  });
+  const d = resumirError(real);
+  assert.equal(d.category, 'VALIDATION_ERROR');
+  assert.deepEqual(d.propiedades, ['email']);
+  assert.match(d.message, /INVALID_EMAIL/);
+  assert.ok(!d.message.includes('ana.prueba.01'), d.message);
+  assert.deepEqual(resumirError('no es json'), { category: null, message: null, propiedades: [] });
+
+  await fetch(url + '/__sim/reiniciar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const inter = crearIntermediario({ destinos: { hubspot: url + '/hubspot', airtable: url + '/airtable' }, soloLocal: true });
+  const base = 'http://127.0.0.1:' + (await inter.escuchar(0));
+  try {
+    const marca = inter.marca();
+    const cuerpo = { filterGroups: [{ filters: [{ propertyName: 'email', operator: 'EQ', value: 'ana.prueba.01@ejemplo.test' }] }], limit: 500 };
+    const r = await fetch(base + '/hubspot/crm/objects/2026-09/contacts/search', { method: 'POST', headers: { Authorization: 'Bearer simulador-hubspot', 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) });
+    assert.equal(r.status, 400);
+    const rechazos = inter.rechazosDesde(marca);
+    assert.equal(rechazos.length, 1);
+    assert.deepEqual({ ...rechazos[0], message: undefined }, { servicio: 'hubspot', metodo: 'POST', ruta: '/crm/objects/2026-09/contacts/search', estado: 400, category: 'VALIDATION_ERROR', message: undefined, propiedades: [] });
+    assert.match(rechazos[0].message, /limit/);
+    const texto = JSON.stringify(inter.registro);
+    assert.ok(!texto.includes('ana.prueba.01') && !/simulador-hubspot|authorization/i.test(texto), texto);
   } finally {
     await inter.cerrar();
   }

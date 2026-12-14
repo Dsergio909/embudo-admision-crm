@@ -453,10 +453,12 @@ async function main(argv) {
         estimado_sin_reintentos: ESTIMADO_POR_CAMINO[camino] || null,
         correos: leerBandeja(bandeja).length - correosAntes,
         termino_quieto: quieto,
+        rechazos: intermediario.rechazosDesde(marca),
       };
       resultado.solicitudes.push(registro);
       decir('  ' + fila.id + ': HTTP ' + r.http + ', ' + camino + (registro.coincide ? '' : ' (se esperaba ' + caminosPrevistos[i] + ')') +
         ' · llamadas HubSpot ' + llamadas.hubspot + ', Airtable ' + llamadas.airtable + (llamadas.no_2xx ? ', ' + llamadas.no_2xx + ' sin 2xx' : '') + ' · correos ' + registro.correos);
+      for (const x of registro.rechazos) decir('    rechazo: ' + x.servicio + ' ' + x.metodo + ' ' + x.ruta + ' -> ' + x.estado + (x.category ? ' ' + x.category : '') + (x.message ? ': ' + x.message.slice(0, 160) : ''));
     }
 
     // 4) Seguimiento y reporte, una vez cada uno (con la fecha real de hoy).

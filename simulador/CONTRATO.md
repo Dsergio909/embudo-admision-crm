@@ -36,13 +36,17 @@ Confirmado en la documentación:
 - Una propiedad se vuelve única con `hasUniqueValue: true`.
 - Límite de la API de HubSpot en las cuentas gratis y Starter (por app): 100 solicitudes cada 10 segundos.
 
+Comprobado contra una cuenta gratis real el 14-dic-2026 (una llamada cada uno):
+- `batch/read` por `clave_solicitud` con una clave que no existe responde 207, `results` vacío y un error `OBJECT_NOT_FOUND`. Igual que el simulador.
+- **Diferencia con el simulador:** crear un contacto con un correo `@ejemplo.test` responde 400 `VALIDATION_ERROR` con `INVALID_EMAIL` en la propiedad `email`. HubSpot no acepta el dominio `.test`; el simulador sí lo acepta. Todavía no está corregido: falta decidir qué dominio de prueba usar (ver «Fase B» en el README).
+- `PATCH /contacts/{correo}?idProperty=email` de un correo que no existe responde 404 con `message: resource not found` y sin `category`.
+
 **SIN CONFIRMAR:**
 - El texto exacto del 409 al crear un contacto repetido («Contact already exists. Existing ID: N»). Solo aparece en la comunidad de HubSpot. Por eso el flujo no lee ese texto: si crear falla, actualiza por correo.
 - Los nombres internos `hs_v2_date_entered_<id de etapa>` y `hs_v2_date_exited_<id de etapa>`. La base de conocimiento solo dice «Date entered [stage ID]». Antes de la fase B hay que mirar `GET /crm/properties/2026-09/deals` en la cuenta.
 - Que la cuenta gratis permita crear la propiedad única `clave_solicitud`.
 - Que la cuenta gratis deje cambiar las etapas del pipeline por la API (`PUT`). Si no deja, `preparar_hubspot.mjs` explica cómo mapear las etapas que ya existen en `config/etapas.json`. El `PUT` reemplaza todas las etapas: en el pipeline `default` (el de ventas de una cuenta real) el script no lo hace sin la bandera `--reemplazar-etapas-de-default`.
 - Que la cuenta gratis tenga un solo pipeline de negocios. El simulador rechaza el segundo con 403.
-- El 207 de `batch/read` cuando una clave no existe.
 - Cuánto tarda de verdad la búsqueda en ver un registro nuevo. El simulador usa 1 segundo en la prueba de punta a punta.
 
 ## Airtable

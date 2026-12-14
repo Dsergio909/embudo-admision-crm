@@ -73,11 +73,11 @@ Necesitas **Node 24** y Git; para `npm run capturas`, también Edge o Chrome. No
 ```bash
 git clone https://github.com/Dsergio909/embudo-admision-crm.git
 cd embudo-admision-crm
-npm test          # 74 pruebas, tarda unos segundos
+npm test          # 75 pruebas, tarda unos segundos
 npm run e2e       # la prueba completa con n8n de verdad
 ```
 
-Ojo con el tiempo: la primera vez `npx` descarga n8n 2.49.9 y, con la caché vacía, la prueba completa tardó unos 8 minutos en mi PC (n8n quedó listo a los 389 segundos). Después, `npm run e2e` tarda menos de 5 minutos (185 y 245 segundos en mis dos últimas corridas).
+Ojo con el tiempo: la primera vez `npx` descarga n8n 2.49.9 y, con la caché vacía, la prueba completa tardó unos 8 minutos en mi PC (n8n quedó listo a los 389 segundos). Después, `npm run e2e` tarda menos de 5 minutos (245 segundos en la última, según `resultados/e2e_ultimo.json`).
 
 Para usar el formulario a mano:
 
@@ -91,7 +91,9 @@ Puertos que usa: 5680 (n8n), 5700 (proceso interno de n8n), 5710 (simulador), 57
 
 ## Fase B: cuentas reales
 
-**La corrida contra HubSpot y Airtable de verdad aún no se ha hecho: está sin comprobar.** Lo que sí corrió es el mismo programa contra el simulador (cifras abajo).
+**Contra las cuentas reales solo ha corrido el piloto de una solicitud, y no pasó.** El 14-dic-2026, S004 (válida, se esperaba «nueva») quedó en revisión como error técnico. La causa: HubSpot responde 400 `VALIDATION_ERROR` / `INVALID_EMAIL` al crear un contacto con un correo `@ejemplo.test`; el simulador sí lo aceptaba. El flujo hizo lo que tenía que hacer con ese fallo: reintentó, intentó actualizar por correo (404, porque el contacto no existe) y dejó la solicitud en `Revision_manual` con el detalle del error. No se creó ningún contacto ni negocio. Falta decidir qué dominio de prueba usar en vez de `.test`; hasta entonces, la tanda no tiene sentido. Lo que sí corrió completo es el mismo programa contra el simulador (cifras abajo).
+
+En esa revisión también comprobé, con una lectura, que `batch/read` responde 207 con `results` vacío cuando la clave del negocio no existe, igual que el simulador.
 
 `scripts/fase_b.mjs` manda unas pocas solicitudes ficticias de `datos/solicitudes_ficticias.csv` a las cuentas de `.env`. Sin `--cuentas-reales` no hace nada; con `--simulador` corre igual contra el simulador local, para probarlo. En orden:
 
@@ -112,7 +114,7 @@ Lo que cuida:
 - Todas las llamadas de n8n pasan por un intermediario (proxy) local en el puerto 5712. Las cuenta una por una, reintentos incluidos, y rechaza cualquier `DELETE`: nada se borra en las cuentas.
 - Una solicitud a la vez, y n8n con una sola ejecución a la vez. Los flujos 02 y 03 no corren por horario mientras dura la fase B.
 - Apaga n8n, el receptor y el intermediario al terminar, también si algo falla.
-- Escribe el resumen en `resultados/fase_b_<fecha>.json` (contra el simulador, `fase_b_simulador_<fecha>.json`). Por cada solicitud anota el código de respuesta, el camino (nueva, repetida, sin cupo o revisión manual) y las llamadas a cada API. Las claves, la base de Airtable y los números largos salen enmascarados, y no imprime variables de entorno.
+- Escribe el resumen en `resultados/fase_b_<fecha>.json` (contra el simulador, `fase_b_simulador_<fecha>.json`). Por cada solicitud anota el código de respuesta, el camino (nueva, repetida, sin cupo o revisión manual) y las llamadas a cada API. De cada respuesta que no fue 2xx anota el método, la ruta sin datos de la cuenta, el código, y la `category` y el `message` del error con los correos tapados; nunca cabeceras ni lo que se envió. Las claves, la base de Airtable y los números largos salen enmascarados, y no imprime variables de entorno.
 
 Llamadas por solicitud, sin reintentos, contadas en `workflows/01_entrada.json`: nueva, 4 de Airtable y 4 de HubSpot; repetida, 3 y 3; sin cupo, 3 y 1; a revisión, 1 y 0. En el simulador medí las de nueva, repetida y revisión, y dieron eso; la de sin cupo no la medí. Cada nodo reintenta hasta 3 veces y cada intento cuenta. El plan gratis de Airtable da 1.000 llamadas al mes, según la información que tengo; no lo he confirmado en su página.
 
@@ -123,7 +125,7 @@ Contra el simulador, el 14-dic-2026, con n8n 2.49.9 (`resultados/fase_b_simulado
 
 ## Qué probé y cómo
 
-Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`, que los escriben las pruebas. La última prueba completa (`npm run e2e`) es del 14-dic-2026, ya con los cambios de ese día (commit 0741b54 y los que vinieron después), con n8n 2.49.9: 60 de 60 filas como se esperaba y 46 cifras comparadas con 0 diferencias. Duró 245 segundos.
+Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`, que los escriben las pruebas. La última prueba completa (`npm run e2e`) es del 14-dic-2026, con el código hasta el commit 95e4a44 (incluye 0741b54 y los arreglos de ese día). Corrió antes del programa de la fase B (commit 5507d97), que no cambia los flujos ni `src/`. Con n8n 2.49.9: 60 de 60 filas como se esperaba y 46 cifras comparadas con 0 diferencias. Duró 245 segundos.
 
 **Las 60 solicitudes.** `datos/solicitudes_ficticias.csv` trae 60 filas en formato español (punto y coma y fechas dd/mm/aaaa, como sale de Excel) y una columna `esperado` con lo que debe pasar con cada una. La prueba las manda una por una por el webhook y revisa la respuesta, HubSpot, Airtable y la bandeja de correo:
 - 38 nuevas: 38 contactos, 38 negocios asociados, 38 filas en Airtable y 38 correos.
@@ -147,7 +149,7 @@ Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`,
 
 **El formulario a mano.** `npm run capturas` usa el formulario en Edge sin ventana con teclado y clics simulados: el orden del Tab, cada error, los enlaces del resumen, las opciones con flechas y Espacio, recargar la página, enviar dos veces y quedarse sin conexión. 35 de 35 controles como se esperaba.
 
-**Pruebas unitarias.** `npm test` corre 74 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, las guardas de la fase B, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en Linux en cada envío, junto con las de `proceso/`. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
+**Pruebas unitarias.** `npm test` corre 75 pruebas: reglas de validación, seguimiento, cuadre, el contrato del simulador, las guardas de la fase B, que los JSON de n8n estén al día con el código de `src/` y que las cifras de este README salgan de `resultados/`. En GitHub Actions corren solas en Linux en cada envío, junto con las de `proceso/`. La prueba completa no corre sola: se lanza a mano desde la pestaña Actions porque baja n8n cada vez, y por eso en las corridas automáticas sale como omitida.
 
 ## Cómo está armado
 
@@ -174,7 +176,7 @@ Algunas decisiones:
 
 ## Lo que todavía no
 
-- **No lo he probado con cuentas reales.** Todo corre contra el simulador. El programa para hacerlo ya está (ver «Fase B»), pero esa corrida aún no se ha hecho. Lo armé leyendo la documentación oficial, pero hay cosas que la documentación no dice y están marcadas como sin confirmar en [simulador/CONTRATO.md](simulador/CONTRATO.md). Por ejemplo, el nombre exacto de las propiedades con la fecha de entrada a cada etapa, o si el plan gratis de HubSpot deja crear una propiedad única.
+- **Con cuentas reales solo corrió un piloto de una solicitud, y falló:** HubSpot no acepta correos `@ejemplo.test` (ver «Fase B»). Todo lo demás corre contra el simulador. Lo armé leyendo la documentación oficial, pero hay cosas que la documentación no dice y están marcadas como sin confirmar en [simulador/CONTRATO.md](simulador/CONTRATO.md). Por ejemplo, el nombre exacto de las propiedades con la fecha de entrada a cada etapa, o si el plan gratis de HubSpot deja crear una propiedad única.
 - **El webhook no tiene protección contra spam.** Cualquiera que conozca la dirección puede mandar solicitudes. Para publicarlo haría falta un captcha o un límite por dirección.
 - **La cola de revisión no se cierra sola.** Si una solicitud falló y luego entró bien, su fila en `Revision_manual` sigue como pendiente.
 - **Un correo que falla se reintenta, pero no solo.** El recordatorio vuelve a salir en la siguiente corrida y el resumen en otra corrida del mismo día. La confirmación queda pendiente en Airtable y sale cuando la persona reenvía la ficha; mientras tanto ve que su solicitud quedó en revisión, aunque ya está en el CRM. Si el correo sale pero falla la anotación de después, la persona puede recibir ese correo dos veces: preferí eso a que no le llegue.
