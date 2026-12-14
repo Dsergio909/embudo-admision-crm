@@ -1,0 +1,691 @@
+{
+  "corridas": [
+    {
+      "fecha": "2026-12-14T22:21:56.748Z",
+      "modo": "simulador",
+      "version_n8n": "2.49.9",
+      "comando": "fase_b --simulador --solicitudes S004",
+      "medicion_llamadas": "exacta: cada llamada de n8n y de este script pasa por un intermediario local que la cuenta, reintentos incluidos",
+      "estimado_sin_reintentos": {
+        "airtable": 4,
+        "hubspot": 4,
+        "por_camino": {
+          "nueva": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "repetida": {
+            "airtable": 3,
+            "hubspot": 3
+          },
+          "sin_cupo": {
+            "airtable": 3,
+            "hubspot": 1
+          },
+          "revision_manual": {
+            "airtable": 1,
+            "hubspot": 0
+          }
+        }
+      },
+      "ok": true,
+      "lecturas_previas": {
+        "llamadas": {
+          "hubspot": 3,
+          "airtable": 2,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "faltan": []
+      },
+      "solicitudes": [
+        {
+          "id": "S004",
+          "caso": "valida",
+          "esperado_csv": "nuevo:B",
+          "camino_esperado": "nueva",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "nueva",
+          "coincide": true,
+          "calificacion": "B",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 4,
+            "airtable": 4,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "correos": 1,
+          "termino_quieto": true
+        }
+      ],
+      "totales": {
+        "solicitudes": 1,
+        "por_camino": {
+          "nueva": 1
+        },
+        "coinciden_con_lo_esperado": 1,
+        "llamadas": {
+          "hubspot": 7,
+          "airtable": 6,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "destinos_contactados": [
+          "127.0.0.1"
+        ],
+        "correos": {
+          "total": 1,
+          "confirmaciones": 1,
+          "resumenes": 0,
+          "todos_a_dominio_reservado": true
+        }
+      },
+      "duracion_segundos": 104,
+      "llamadas_en_total": {
+        "hubspot": 7,
+        "airtable": 6,
+        "no_2xx": 0,
+        "delete_rechazados": 0
+      }
+    },
+    {
+      "fecha": "2026-12-14T22:23:44.117Z",
+      "modo": "simulador",
+      "version_n8n": "2.49.9",
+      "comando": "fase_b --simulador --tanda S001-S012 --seguimiento --reporte --cuadre",
+      "medicion_llamadas": "exacta: cada llamada de n8n y de este script pasa por un intermediario local que la cuenta, reintentos incluidos",
+      "estimado_sin_reintentos": {
+        "airtable": 35,
+        "hubspot": 31,
+        "por_camino": {
+          "nueva": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "repetida": {
+            "airtable": 3,
+            "hubspot": 3
+          },
+          "sin_cupo": {
+            "airtable": 3,
+            "hubspot": 1
+          },
+          "revision_manual": {
+            "airtable": 1,
+            "hubspot": 0
+          }
+        }
+      },
+      "ok": true,
+      "lecturas_previas": {
+        "llamadas": {
+          "hubspot": 3,
+          "airtable": 2,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "faltan": []
+      },
+      "solicitudes": [
+        {
+          "id": "S001",
+          "caso": "valida_cohorte_pequena",
+          "esperado_csv": "nuevo:B",
+          "camino_esperado": "nueva",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "nueva",
+          "coincide": true,
+          "calificacion": "B",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 4,
+            "airtable": 4,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "correos": 1,
+          "termino_quieto": true
+        },
+        {
+          "id": "S002",
+          "caso": "celular_otro_pais",
+          "esperado_csv": "revision:celular_invalido",
+          "camino_esperado": "revision_manual",
+          "http": 202,
+          "estado": "en_revision",
+          "camino": "revision_manual",
+          "coincide": true,
+          "calificacion": null,
+          "motivos": [
+            "celular_invalido"
+          ],
+          "llamadas": {
+            "hubspot": 0,
+            "airtable": 1,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 1,
+            "hubspot": 0
+          },
+          "correos": 0,
+          "termino_quieto": true
+        },
+        {
+          "id": "S003",
+          "caso": "falta_ciudad",
+          "esperado_csv": "revision:falta_ciudad",
+          "camino_esperado": "revision_manual",
+          "http": 202,
+          "estado": "en_revision",
+          "camino": "revision_manual",
+          "coincide": true,
+          "calificacion": null,
+          "motivos": [
+            "falta_ciudad"
+          ],
+          "llamadas": {
+            "hubspot": 0,
+            "airtable": 1,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 1,
+            "hubspot": 0
+          },
+          "correos": 0,
+          "termino_quieto": true
+        },
+        {
+          "id": "S004",
+          "caso": "valida",
+          "esperado_csv": "nuevo:B",
+          "camino_esperado": "nueva",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "nueva",
+          "coincide": true,
+          "calificacion": "B",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 4,
+            "airtable": 4,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "correos": 1,
+          "termino_quieto": true
+        },
+        {
+          "id": "S005",
+          "caso": "valida",
+          "esperado_csv": "nuevo:A",
+          "camino_esperado": "nueva",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "nueva",
+          "coincide": true,
+          "calificacion": "A",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 4,
+            "airtable": 4,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "correos": 1,
+          "termino_quieto": true
+        },
+        {
+          "id": "S006",
+          "caso": "celular_fijo",
+          "esperado_csv": "revision:celular_invalido",
+          "camino_esperado": "revision_manual",
+          "http": 202,
+          "estado": "en_revision",
+          "camino": "revision_manual",
+          "coincide": true,
+          "calificacion": null,
+          "motivos": [
+            "celular_invalido"
+          ],
+          "llamadas": {
+            "hubspot": 0,
+            "airtable": 1,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 1,
+            "hubspot": 0
+          },
+          "correos": 0,
+          "termino_quieto": true
+        },
+        {
+          "id": "S007",
+          "caso": "valida",
+          "esperado_csv": "nuevo:A",
+          "camino_esperado": "nueva",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "nueva",
+          "coincide": true,
+          "calificacion": "A",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 4,
+            "airtable": 4,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "correos": 1,
+          "termino_quieto": true
+        },
+        {
+          "id": "S008",
+          "caso": "valida",
+          "esperado_csv": "nuevo:C",
+          "camino_esperado": "nueva",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "nueva",
+          "coincide": true,
+          "calificacion": "C",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 4,
+            "airtable": 4,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "correos": 1,
+          "termino_quieto": true
+        },
+        {
+          "id": "S009",
+          "caso": "duplicada",
+          "esperado_csv": "duplicado",
+          "camino_esperado": "repetida",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "repetida",
+          "coincide": true,
+          "calificacion": "A",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 3,
+            "airtable": 3,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 3,
+            "hubspot": 3
+          },
+          "correos": 0,
+          "termino_quieto": true
+        },
+        {
+          "id": "S010",
+          "caso": "valida",
+          "esperado_csv": "nuevo:B",
+          "camino_esperado": "nueva",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "nueva",
+          "coincide": true,
+          "calificacion": "B",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 4,
+            "airtable": 4,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "correos": 1,
+          "termino_quieto": true
+        },
+        {
+          "id": "S011",
+          "caso": "valida",
+          "esperado_csv": "nuevo:B",
+          "camino_esperado": "nueva",
+          "http": 200,
+          "estado": "recibida",
+          "camino": "nueva",
+          "coincide": true,
+          "calificacion": "B",
+          "motivos": [],
+          "llamadas": {
+            "hubspot": 4,
+            "airtable": 4,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "correos": 1,
+          "termino_quieto": true
+        },
+        {
+          "id": "S012",
+          "caso": "sin_autorizacion",
+          "esperado_csv": "revision:sin_autorizacion",
+          "camino_esperado": "revision_manual",
+          "http": 202,
+          "estado": "en_revision",
+          "camino": "revision_manual",
+          "coincide": true,
+          "calificacion": null,
+          "motivos": [
+            "sin_autorizacion"
+          ],
+          "llamadas": {
+            "hubspot": 0,
+            "airtable": 1,
+            "no_2xx": 0,
+            "delete_rechazados": 0
+          },
+          "estimado_sin_reintentos": {
+            "airtable": 1,
+            "hubspot": 0
+          },
+          "correos": 0,
+          "termino_quieto": true
+        }
+      ],
+      "seguimiento": {
+        "http": 200,
+        "hoy": "2026-12-14",
+        "negocios_abiertos": 7,
+        "quietos": 0,
+        "recordatorios_enviados": 0,
+        "resumen_enviado": true,
+        "llamadas": {
+          "hubspot": 1,
+          "airtable": 2,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        }
+      },
+      "reporte": {
+        "http": 200,
+        "fecha": "2026-12-14",
+        "total_negocios": 7,
+        "etapas": [
+          {
+            "clave": "solicitud_recibida",
+            "conteo": 7,
+            "llegaron": 7,
+            "conversion": null,
+            "mediana_dias": null
+          },
+          {
+            "clave": "contactado",
+            "conteo": 0,
+            "llegaron": 0,
+            "conversion": 0,
+            "mediana_dias": null
+          },
+          {
+            "clave": "pago_pendiente",
+            "conteo": 0,
+            "llegaron": 0,
+            "conversion": null,
+            "mediana_dias": null
+          },
+          {
+            "clave": "matriculado",
+            "conteo": 0,
+            "llegaron": 0,
+            "conversion": null,
+            "mediana_dias": null
+          },
+          {
+            "clave": "no_continua",
+            "conteo": 0,
+            "llegaron": null,
+            "conversion": null,
+            "mediana_dias": null
+          }
+        ],
+        "airtable": {
+          "creados": 5,
+          "actualizados": 0
+        },
+        "llamadas": {
+          "hubspot": 1,
+          "airtable": 1,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        }
+      },
+      "cuadre": {
+        "fecha": "2026-12-14",
+        "cifras": 20,
+        "diferencias": [],
+        "sin_indicadores": false,
+        "llamadas": {
+          "hubspot": 1,
+          "airtable": 1,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "igual_a_cuadre_mjs": true
+      },
+      "totales": {
+        "solicitudes": 12,
+        "por_camino": {
+          "nueva": 7,
+          "revision_manual": 4,
+          "repetida": 1
+        },
+        "coinciden_con_lo_esperado": 12,
+        "llamadas": {
+          "hubspot": 37,
+          "airtable": 41,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "destinos_contactados": [
+          "127.0.0.1"
+        ],
+        "correos": {
+          "total": 8,
+          "confirmaciones": 7,
+          "resumenes": 1,
+          "todos_a_dominio_reservado": true
+        }
+      },
+      "duracion_segundos": 139,
+      "llamadas_en_total": {
+        "hubspot": 37,
+        "airtable": 41,
+        "no_2xx": 0,
+        "delete_rechazados": 0
+      }
+    },
+    {
+      "fecha": "2026-12-14T22:26:45.329Z",
+      "modo": "simulador",
+      "version_n8n": "2.49.9",
+      "comando": "fase_b --simulador --seguimiento --reporte --cuadre",
+      "medicion_llamadas": "exacta: cada llamada de n8n y de este script pasa por un intermediario local que la cuenta, reintentos incluidos",
+      "estimado_sin_reintentos": {
+        "airtable": 0,
+        "hubspot": 0,
+        "por_camino": {
+          "nueva": {
+            "airtable": 4,
+            "hubspot": 4
+          },
+          "repetida": {
+            "airtable": 3,
+            "hubspot": 3
+          },
+          "sin_cupo": {
+            "airtable": 3,
+            "hubspot": 1
+          },
+          "revision_manual": {
+            "airtable": 1,
+            "hubspot": 0
+          }
+        }
+      },
+      "ok": true,
+      "lecturas_previas": {
+        "llamadas": {
+          "hubspot": 3,
+          "airtable": 2,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "faltan": []
+      },
+      "solicitudes": [],
+      "seguimiento": {
+        "http": 200,
+        "hoy": "2026-12-14",
+        "negocios_abiertos": 0,
+        "quietos": 0,
+        "recordatorios_enviados": 0,
+        "resumen_enviado": true,
+        "llamadas": {
+          "hubspot": 1,
+          "airtable": 2,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        }
+      },
+      "reporte": {
+        "http": 200,
+        "fecha": "2026-12-14",
+        "total_negocios": 0,
+        "etapas": [
+          {
+            "clave": "solicitud_recibida",
+            "conteo": 0,
+            "llegaron": 0,
+            "conversion": null,
+            "mediana_dias": null
+          },
+          {
+            "clave": "contactado",
+            "conteo": 0,
+            "llegaron": 0,
+            "conversion": null,
+            "mediana_dias": null
+          },
+          {
+            "clave": "pago_pendiente",
+            "conteo": 0,
+            "llegaron": 0,
+            "conversion": null,
+            "mediana_dias": null
+          },
+          {
+            "clave": "matriculado",
+            "conteo": 0,
+            "llegaron": 0,
+            "conversion": null,
+            "mediana_dias": null
+          },
+          {
+            "clave": "no_continua",
+            "conteo": 0,
+            "llegaron": null,
+            "conversion": null,
+            "mediana_dias": null
+          }
+        ],
+        "airtable": {
+          "creados": 5,
+          "actualizados": 0
+        },
+        "llamadas": {
+          "hubspot": 1,
+          "airtable": 1,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        }
+      },
+      "cuadre": {
+        "fecha": "2026-12-14",
+        "cifras": 20,
+        "diferencias": [],
+        "sin_indicadores": false,
+        "llamadas": {
+          "hubspot": 1,
+          "airtable": 1,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "igual_a_cuadre_mjs": true
+      },
+      "totales": {
+        "solicitudes": 0,
+        "por_camino": {},
+        "coinciden_con_lo_esperado": 0,
+        "llamadas": {
+          "hubspot": 6,
+          "airtable": 6,
+          "no_2xx": 0,
+          "delete_rechazados": 0
+        },
+        "destinos_contactados": [
+          "127.0.0.1"
+        ],
+        "correos": {
+          "total": 1,
+          "confirmaciones": 0,
+          "resumenes": 1,
+          "todos_a_dominio_reservado": true
+        }
+      },
+      "duracion_segundos": 103,
+      "llamadas_en_total": {
+        "hubspot": 6,
+        "airtable": 6,
+        "no_2xx": 0,
+        "delete_rechazados": 0
+      }
+    }
+  ]
+}

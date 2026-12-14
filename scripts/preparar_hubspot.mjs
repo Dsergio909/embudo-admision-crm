@@ -4,28 +4,13 @@
 //      node scripts/preparar_hubspot.mjs --reemplazar-etapas-de-default   (solo en una cuenta nueva o en el simulador)
 import { readFileSync } from 'node:fs';
 import { cargarEntorno, clienteApi, pausa } from './lib/api.mjs';
+import { PROPIEDADES } from './lib/esquema.mjs';
 
 cargarEntorno();
 const llamar = clienteApi();
 const V = '2026-09';
 const BANDERA_DEFAULT = '--reemplazar-etapas-de-default';
 const config = JSON.parse(readFileSync(new URL('../config/etapas.json', import.meta.url), 'utf8'));
-
-// Máximo 5 propiedades propias en contacto y 3 en negocio (diseño para el plan gratis).
-const PROPIEDADES = {
-  contacts: [
-    { name: 'calificacion', label: 'Calificación de admisión', type: 'enumeration', fieldType: 'select', groupName: 'contactinformation', description: 'A, B o C según las reglas de src/reglas.js', options: ['A', 'B', 'C'].map((v, i) => ({ label: v, value: v, displayOrder: i, hidden: false })) },
-    { name: 'puntos_calificacion', label: 'Puntos de calificación', type: 'number', fieldType: 'number', groupName: 'contactinformation' },
-    { name: 'cohorte_interes', label: 'Cohorte de interés', type: 'string', fieldType: 'text', groupName: 'contactinformation' },
-    { name: 'fecha_autorizacion_datos', label: 'Fecha de autorización de datos', type: 'date', fieldType: 'date', groupName: 'contactinformation' },
-    { name: 'perfil', label: 'Perfil del aspirante', type: 'string', fieldType: 'textarea', groupName: 'contactinformation' },
-  ],
-  deals: [
-    { name: 'clave_solicitud', label: 'Clave de la solicitud', type: 'string', fieldType: 'text', groupName: 'dealinformation', hasUniqueValue: true, description: 'correo|COHORTE. Evita negocios duplicados.' },
-    { name: 'recordatorios_enviados', label: 'Recordatorios enviados', type: 'number', fieldType: 'number', groupName: 'dealinformation' },
-    { name: 'ultimo_recordatorio', label: 'Último recordatorio', type: 'date', fieldType: 'date', groupName: 'dealinformation' },
-  ],
-};
 
 async function propiedades() {
   for (const [tipo, lista] of Object.entries(PROPIEDADES)) {

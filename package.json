@@ -17,6 +17,8 @@
     "capturas": "node scripts/capturas.mjs",
     "preparar:hubspot": "node scripts/preparar_hubspot.mjs",
     "preparar:airtable": "node scripts/preparar_airtable.mjs",
-    "cuadre": "node scripts/cuadre.mjs"
+    "cuadre": "node scripts/cuadre.mjs",
+    "fase-b": "node scripts/fase_b.mjs",
+    "cuadre:real": "node scripts/cuadre_real.mjs"
   }
 }
