@@ -1,6 +1,6 @@
 {
   "version_n8n": "2.49.9",
-  "fecha": "2026-12-14T22:03:31.666Z",
+  "fecha": "2026-12-22T21:35:49.233Z",
   "pasos": {
     "filas": {
       "total": 60,
@@ -736,8 +736,8 @@
     },
     "casos_borde": {
       "ok": true,
-      "casos": 7,
-      "bien": 7,
+      "casos": 9,
+      "bien": 9,
       "otra_cohorte": {
         "ok": true,
         "respuesta": "recibida",
@@ -753,8 +753,8 @@
           "en_revision",
           "recibida"
         ],
-        "inscritos": 17,
-        "cupos": 17
+        "ocupan_cupo": 15,
+        "cupos": 15
       },
       "airtable_falla_tras_crear_negocio": {
         "ok": true,
@@ -779,8 +779,8 @@
         "negocios": 1,
         "filas_airtable": 1,
         "confirmaciones": 1,
-        "inscritos": 19,
-        "cupos": 18
+        "ocupan_cupo": 17,
+        "cupos": 16
       },
       "confirmacion_falla": {
         "ok": true,
@@ -806,6 +806,26 @@
           "recordatorios_enviados": 1,
           "resumen_enviado": true
         }
+      },
+      "retirado_libera_cupo": {
+        "ok": true,
+        "con_la_cohorte_llena": "en_revision",
+        "tras_el_retiro": "recibida",
+        "la_siguiente": "en_revision",
+        "filas_en_airtable": 20,
+        "ocupan_cupo": 17,
+        "cupos": 17
+      },
+      "retirado_vuelve": {
+        "ok": true,
+        "respuesta": "en_revision",
+        "motivos": [
+          "se_habia_retirado"
+        ],
+        "en_revision_manual": 1,
+        "negocios": 1,
+        "etapa": "no_continua",
+        "correos_nuevos": 0
       }
     }
   },
@@ -825,6 +845,6 @@
     "negocios": 0
   },
   "ok": true,
-  "duracion_segundos": 245,
+  "duracion_segundos": 767,
   "linea": "E2E: 60/60 filas como se esperaba · idempotencia OK · privacidad OK · simultáneo OK · fallos OK · seguimiento OK · cuadre OK · casos borde OK"
 }

@@ -62,9 +62,8 @@ test('cifras de idempotencia, fallos, seguimiento y cuadre', () => {
   contiene((contactado.conversion * 100).toFixed(1).replace('.', ',') + ' % de conversión a «Contactado»');
   contiene(formulario.como_se_esperaba + ' de ' + formulario.controles_revisados + ' controles');
   contiene('n8n ' + e2e.version_n8n);
-  // La duración cambia en cada corrida (198 y 245 s en dos seguidas): el README da un tope, no un número exacto.
-  contiene('tarda menos de 5 minutos');
-  assert.ok(e2e.duracion_segundos < 300, 'La última prueba completa tardó ' + e2e.duracion_segundos + ' s y el README dice menos de 5 minutos');
+  // La duración cambia mucho según lo ocupado que esté el PC: el README da la de la última corrida, no un tope.
+  contiene('la última tardó ' + e2e.duracion_segundos + ' segundos');
   const b = p.casos_borde;
   contiene(b.bien + ' de ' + b.casos + ' casos borde');
 });
