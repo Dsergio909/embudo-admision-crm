@@ -41,11 +41,14 @@ export const PUERTO_INTERMEDIARIO = 5712;
 const V = '2026-09';
 
 // Llamadas por camino sin reintentos, contadas en los nodos de workflows/01_entrada.json.
-// «sin_cupo» es con nadie retirado en esa cohorte; si hay alguno, va una más a Airtable.
+// «sin_cupo» es con nadie de esa cohorte en «No continúa»; si hay alguno, va una más a Airtable.
+// «nueva» es con cupo libre; si toma el que dejó alguien en «No continúa», son 5 de Airtable y 6 de HubSpot.
+// «solicitud_cerrada» es quien estaba en «No continúa» y volvió a mandar la ficha.
 export const ESTIMADO_POR_CAMINO = {
   nueva: { airtable: 4, hubspot: 4 },
   repetida: { airtable: 3, hubspot: 3 },
   sin_cupo: { airtable: 3, hubspot: 2 },
+  solicitud_cerrada: { airtable: 3, hubspot: 3 },
   revision_manual: { airtable: 1, hubspot: 0 },
 };
 
@@ -211,6 +214,7 @@ export function caminoDe(respuesta) {
   if (respuesta.estado === 'recibida') return respuesta.duplicado ? 'repetida' : 'nueva';
   if (respuesta.estado === 'en_revision') {
     const m = respuesta.motivos || [];
+    if (m.includes('solicitud_cerrada')) return 'solicitud_cerrada';
     return m.includes('cohorte_sin_cupo') || m.includes('cohorte_desconocida') ? 'sin_cupo' : 'revision_manual';
   }
   return 'error';

@@ -112,7 +112,7 @@ test('la huella es estable y distingue textos', () => {
 });
 
 test('cada motivo tiene un texto para personas', () => {
-  for (const m of ['sin_autorizacion', 'correo_invalido', 'celular_invalido', 'cohorte_desconocida', 'cohorte_sin_cupo', 'se_habia_retirado', 'error_tecnico', 'falta_ciudad', 'nombres_no_permitido']) {
+  for (const m of ['sin_autorizacion', 'correo_invalido', 'celular_invalido', 'cohorte_desconocida', 'cohorte_sin_cupo', 'solicitud_cerrada', 'error_tecnico', 'falta_ciudad', 'nombres_no_permitido']) {
     assert.ok(textoMotivo(m).length > 10, m);
   }
 });

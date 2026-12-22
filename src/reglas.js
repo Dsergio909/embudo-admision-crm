@@ -189,7 +189,7 @@ const TEXTO_MOTIVO = {
   celular_invalido: 'El celular no es un celular colombiano de 10 dígitos que empiece por 3.',
   cohorte_desconocida: 'La cohorte no existe.',
   cohorte_sin_cupo: 'La cohorte elegida ya no tiene cupos.',
-  se_habia_retirado: 'Se había retirado de esta cohorte y volvió a pedir cupo.',
+  solicitud_cerrada: 'Ya había una solicitud cerrada para esta cohorte.',
   error_tecnico: 'Falló un servicio externo después de los reintentos.',
 };
 

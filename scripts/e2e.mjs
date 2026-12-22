@@ -532,10 +532,10 @@ async function main() {
     const confAntesI = confirmacionesDe(p5.correo);
     const rI = await webhook('solicitud', p5);
     estado = await sim('GET', '/__sim/estado');
-    const enColaI = tabla(estado, 'Revision_manual').filter((r) => r.fields.Correo === p5.correo && r.fields.Motivo === 'se_habia_retirado').length;
+    const enColaI = tabla(estado, 'Revision_manual').filter((r) => r.fields.Correo === p5.correo && r.fields.Motivo === 'solicitud_cerrada').length;
     const negociosI = negociosDe(estado, p5.correo);
     bordes.retirado_vuelve = {
-      ok: rI.estado === 'en_revision' && JSON.stringify(rI.motivos) === JSON.stringify(['se_habia_retirado']) && enColaI === 1 && negociosI.length === 1 && negociosI[0].properties.dealstage === etapaRetirado && confirmacionesDe(p5.correo) === confAntesI,
+      ok: rI.estado === 'en_revision' && JSON.stringify(rI.motivos) === JSON.stringify(['solicitud_cerrada']) && enColaI === 1 && negociosI.length === 1 && negociosI[0].properties.dealstage === etapaRetirado && confirmacionesDe(p5.correo) === confAntesI,
       respuesta: rI.estado, motivos: rI.motivos || [], en_revision_manual: enColaI, negocios: negociosI.length, etapa: negociosI[0].properties.dealstage, correos_nuevos: confirmacionesDe(p5.correo) - confAntesI,
     };
 

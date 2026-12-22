@@ -72,37 +72,40 @@ test('el flujo 01 guarda la fecha de autorización y la de recibida en día de B
   assert.equal(listo.json.aspirante.Recibida, '2027-01-20');
 });
 
-test('cupo: quien se retiró deja de ocuparlo, sin contarlo dos veces si ya le quitaron la fila', () => {
+test('cupo: quien queda en «No continúa» deja de ocuparlo, sin contarlo dos veces si ya le quitaron la fila', () => {
   const ctx = { 'Revisar cupo': { cohorte_id: 'recC', inscritos: 3, cupos: 2, datos: { cohorte: 'EXP-2027-01' } } };
   const negocio = (clave) => ({ properties: { clave_solicitud: clave, dealstage: 'no_continua' } });
   const deOtra = { results: [negocio('ana@ejemplo.test|INC-2027-01')] };
   const deEsta = { results: [negocio('ana@ejemplo.test|INC-2027-01'), negocio('luis@ejemplo.test|EXP-2027-01'), negocio('eva@ejemplo.test|EXP-2027-01')] };
-  assert.equal(evaluar(condicion('¿Hay retirados en la cohorte?'), deOtra, ctx), false);
-  assert.equal(evaluar(condicion('¿Hay retirados en la cohorte?'), { results: [] }, ctx), false);
-  assert.equal(evaluar(condicion('¿Hay retirados en la cohorte?'), deEsta, ctx), true);
-  const formula = nodoDe('Airtable: filas de retirados').parameters.queryParameters.parameters[0].value;
+  assert.equal(evaluar(condicion('¿Alguno es de esta cohorte?'), deOtra, ctx), false);
+  assert.equal(evaluar(condicion('¿Alguno es de esta cohorte?'), { results: [] }, ctx), false);
+  assert.equal(evaluar(condicion('¿Alguno es de esta cohorte?'), deEsta, ctx), true);
+  const formula = nodoDe('Airtable: filas de esos negocios').parameters.queryParameters.parameters[0].value;
   assert.equal(evaluar(formula, deEsta, ctx), "OR({Solicitud}='luis@ejemplo.test|EXP-2027-01',{Solicitud}='eva@ejemplo.test|EXP-2027-01')");
   const fila = (cohorte) => ({ fields: { Cohorte: cohorte } });
   const libera = (records) => evaluar(condicion('¿Se liberó un cupo?'), { records }, ctx);
-  assert.equal(libera([fila(['recC']), fila(['recC'])]), true); // 3 inscritos - 2 retirados = 1 de 2 cupos
+  assert.equal(libera([fila(['recC']), fila(['recC'])]), true); // 3 inscritos - 2 en «No continúa» = 1 de 2 cupos
   assert.equal(libera([fila(['recC']), fila(undefined)]), false); // a uno ya le quitaron la cohorte: 3 - 1 = 2 de 2
   assert.equal(libera([]), false);
-  // Se pregunta por los retirados antes de mandar a la cola, y solo si la persona no tenía negocio.
-  assert.deepEqual(salidas('¿Ya tenía negocio?'), [['HubSpot: buscar contacto por correo'], ['HubSpot: negocios retirados']]);
+  // Se pregunta por los de «No continúa» antes de mandar a la cola, y solo si la persona no tenía negocio.
+  assert.deepEqual(salidas('¿Ya tenía negocio?'), [['HubSpot: buscar contacto por correo'], ['HubSpot: negocios en No continúa']]);
   assert.deepEqual(salidas('¿Se liberó un cupo?'), [['HubSpot: buscar contacto por correo'], ['Preparar revisión']]);
 });
 
-test('quien se retiró y vuelve a inscribirse va a la cola de revisión con su motivo', () => {
+test('quien está en «No continúa» y vuelve a inscribirse va a la cola con un motivo cierto para retirados y no admitidos', () => {
   const leido = (etapa) => ({ results: [{ id: '900', properties: { dealstage: etapa } }] });
-  assert.equal(evaluar(condicion('¿Se había retirado?'), leido('no_continua'), {}), true);
-  assert.equal(evaluar(condicion('¿Se había retirado?'), leido('contactado'), {}), false);
-  assert.deepEqual(salidas('¿Ya tiene negocio?')[0], ['¿Se había retirado?']);
-  assert.deepEqual(salidas('¿Se había retirado?'), [['Preparar revisión'], ['Negocio listo']]);
+  assert.equal(evaluar(condicion('¿Estaba en No continúa?'), leido('no_continua'), {}), true);
+  assert.equal(evaluar(condicion('¿Estaba en No continúa?'), leido('contactado'), {}), false);
+  assert.deepEqual(salidas('¿Ya tiene negocio?')[0], ['¿Estaba en No continúa?']);
+  assert.deepEqual(salidas('¿Estaba en No continúa?'), [['Preparar revisión'], ['Negocio listo']]);
   const ctx = { clave_solicitud: 'laura.pena@ejemplo.test|INC-2027-01', datos: { correo: 'laura.pena@ejemplo.test' }, motivos: [], clave_revision: null, recibida: '2027-01-20T15:00:00.000Z' };
-  const [volvio] = correrNodo('01_entrada', 'Preparar revisión', { nodos: { 'Revisar cupo': ctx, '¿Se había retirado?': {} } });
-  assert.equal(volvio.json.fila.Motivo, 'se_habia_retirado');
-  assert.match(volvio.json.fila.Clave, /^retirado-[0-9a-f]{16}$/);
+  const [volvio] = correrNodo('01_entrada', 'Preparar revisión', { nodos: { 'Revisar cupo': ctx, '¿Estaba en No continúa?': {} } });
+  assert.equal(volvio.json.fila.Motivo, 'solicitud_cerrada');
+  assert.match(volvio.json.fila.Clave, /^cerrada-[0-9a-f]{16}$/);
   assert.equal(volvio.json.fila.Correo, 'laura.pena@ejemplo.test');
+  // El motivo sale en la cola y también en la pantalla de quien envía: no puede decir que se retiró, quizá no fue admitido.
+  assert.equal(volvio.json.fila.Detalle, 'Ya había una solicitud cerrada para esta cohorte.');
+  assert.doesNotMatch(volvio.json.fila.Motivo + volvio.json.fila.Detalle, /retir/i);
   // Sin pasar por ahí, el motivo y la clave siguen siendo los de la revisión del cupo.
   const [sinCupo] = correrNodo('01_entrada', 'Preparar revisión', { nodos: { 'Revisar cupo': { ...ctx, motivos: ['cohorte_sin_cupo'], clave_revision: 'cupo-1' } } });
   assert.deepEqual([sinCupo.json.fila.Motivo, sinCupo.json.fila.Clave], ['cohorte_sin_cupo', 'cupo-1']);

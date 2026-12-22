@@ -10,7 +10,7 @@ import { crearSimulador, BASE_SIMULADA } from '../simulador/servidor.mjs';
 import { leerCsv } from '../scripts/lib/csv.mjs';
 import { PROPIEDADES, TABLAS } from '../scripts/lib/esquema.mjs';
 import { crearIntermediario, resumirError } from '../scripts/lib/intermediario.mjs';
-import { leerArgumentos, elegirSolicitudes, validarPlan, validarEntorno, serializarSeguro, revisarPreparacion, TOPE_REAL, correoParaEnviar, cuerpoSolicitud, caminosEsperados, esCorreoDePrueba, esDominioReservado } from '../scripts/fase_b.mjs';
+import { leerArgumentos, elegirSolicitudes, validarPlan, validarEntorno, serializarSeguro, revisarPreparacion, TOPE_REAL, correoParaEnviar, cuerpoSolicitud, caminosEsperados, caminoDe, ESTIMADO_POR_CAMINO, esCorreoDePrueba, esDominioReservado } from '../scripts/fase_b.mjs';
 import { crearPedidor, cuadrePorApi } from '../scripts/cuadre_real.mjs';
 import { recalcular } from '../scripts/cuadre.mjs';
 
@@ -108,6 +108,9 @@ test('con el cambio de dominio, la solicitud repetida de la tanda sigue siendo r
   const norm = (f) => cuerpoSolicitud(f, 'cuentas_reales').correo.trim().toLowerCase();
   assert.equal(norm(s009), norm(primera));
   assert.match(norm(s009), /@example\.com$/);
+  // Quien estaba en «No continúa» y vuelve llega a la cola más tarde que un dato inválido: gasta más llamadas.
+  assert.equal(caminoDe({ estado: 'en_revision', motivos: ['solicitud_cerrada'] }), 'solicitud_cerrada');
+  assert.deepEqual(ESTIMADO_POR_CAMINO.solicitud_cerrada, { airtable: 3, hubspot: 3 });
 });
 
 test('se niega con un SMTP que no es local o un remitente que no es de dominio reservado', () => {
