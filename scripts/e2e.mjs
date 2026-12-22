@@ -5,7 +5,8 @@
 // 4) Fallos: con 429, 500 y tiempo de espera inyectados no se pierde nada.
 // 5) Seguimiento: con fechas simuladas, cada recordatorio sale una sola vez y máximo 2.
 // 6) Cuadre: cada cifra del informe se recalcula aparte desde el estado del simulador.
-// 7) Casos borde: otra cohorte, el último cupo a la vez, Airtable que falla tras crear el negocio y un duplicado que actualiza.
+// 7) Casos borde: otra cohorte, el último cupo a la vez, Airtable que falla tras crear el negocio, un duplicado que actualiza
+//    y quien se retira (libera su cupo y, si vuelve, va a revisión).
 // 8) Privacidad en disco: con n8n apagado y su base compactada, no queda ningún byte de quien no autorizó.
 // Uso: npm run e2e
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, rmSync } from 'node:fs';
@@ -377,10 +378,16 @@ async function main() {
     const cohorteDe = (est, codigo) => tabla(est, 'Cohortes').find((r) => r.fields.Codigo === codigo);
     const inscritosEn = (est, codigo) => cohorteDe(est, codigo).fields.Aspirantes || [];
     const confirmacionesDe = (correo) => leerBandeja(bandeja).filter((m) => esConfirmacion(m) && m.para.includes(correo)).length;
+    // Los que ocupan cupo: inscritos en Airtable menos los que en HubSpot están en «No continúa».
+    const etapaRetirado = etapas.etapas.find((e) => e.clave === 'no_continua').hubspot_id;
+    const ocupanEn = (est, codigo) => {
+      const retirados = new Set(est.hubspot.negocios.filter((n) => n.properties.dealstage === etapaRetirado).map((n) => n.properties.clave_solicitud));
+      return inscritosEn(est, codigo).filter((id) => !retirados.has(tabla(est, 'Aspirantes').find((r) => r.id === id).fields.Solicitud)).length;
+    };
     // Lo que haría el equipo en Airtable: dejar a una cohorte con un número fijo de cupos libres.
     const dejarLibres = async (codigo, libres) => {
-      const c = cohorteDe(await sim('GET', '/__sim/estado'), codigo);
-      await airtable('PATCH', '/Cohortes', { records: [{ id: c.id, fields: { Cupos: (c.fields.Aspirantes || []).length + libres } }] });
+      const est = await sim('GET', '/__sim/estado');
+      await airtable('PATCH', '/Cohortes', { records: [{ id: cohorteDe(est, codigo).id, fields: { Cupos: ocupanEn(est, codigo) + libres } }] });
     };
     const yaNuevo = filas.find((f) => f.esperado.startsWith('nuevo'));
     const correoA = correoNormal(yaNuevo.correo);
@@ -413,8 +420,8 @@ async function main() {
     const cohorteC = cohorteDe(estado, codigoC);
     const estadosUltimo = ultimo.map((r) => r.estado).sort();
     bordes.ultimo_cupo = {
-      ok: JSON.stringify(estadosUltimo) === JSON.stringify(['en_revision', 'recibida']) && ultimo.some((r) => (r.motivos || []).includes('cohorte_sin_cupo')) && inscritosEn(estado, codigoC).length === Number(cohorteC.fields.Cupos),
-      respuestas: estadosUltimo, inscritos: inscritosEn(estado, codigoC).length, cupos: Number(cohorteC.fields.Cupos),
+      ok: JSON.stringify(estadosUltimo) === JSON.stringify(['en_revision', 'recibida']) && ultimo.some((r) => (r.motivos || []).includes('cohorte_sin_cupo')) && ocupanEn(estado, codigoC) === Number(cohorteC.fields.Cupos),
+      respuestas: estadosUltimo, ocupan_cupo: ocupanEn(estado, codigoC), cupos: Number(cohorteC.fields.Cupos),
     };
 
     // c) Airtable falla después de crear el negocio: queda en revisión y, al reenviar, entra y le llega la confirmación.
@@ -456,7 +463,7 @@ async function main() {
     bordes.reparar_sin_cupo = {
       ok: rE1.estado === 'en_revision' && rE2.estado === 'recibida' && rE3.estado === 'recibida' && negociosE === 1 && filasE === 1 && confirmacionesDe(p4.correo) === 1,
       primera: rE1.estado, otra_persona: rE2.estado, al_reenviar: rE3.estado, motivos_al_reenviar: rE3.motivos || [], negocios: negociosE, filas_airtable: filasE, confirmaciones: confirmacionesDe(p4.correo),
-      inscritos: inscritosEn(estado, codigoC).length, cupos: Number(cohorteDe(estado, codigoC).fields.Cupos),
+      ocupan_cupo: ocupanEn(estado, codigoC), cupos: Number(cohorteDe(estado, codigoC).fields.Cupos),
     };
 
     // f) El correo de confirmación falla: queda pendiente y, al reenviar, sí sale (una sola vez).
@@ -498,6 +505,38 @@ async function main() {
         && recordatoriosG2.length === 1 && recordatoriosG2[0].asunto.includes('solicitud ' + negocioG.id + ' ') && correos2.filter(esResumen).length === 1,
       contador_tras_fallo: tras1.recordatorios_enviados, ultimo_tras_fallo: tras1.ultimo_recordatorio || null, resumen_en_la_corrida_con_fallo: correos1.filter(esResumen).length,
       recordatorios_segunda_corrida: recordatoriosG2.length, resumen_segunda_corrida: correos2.filter(esResumen).length, contador_final: tras2.recordatorios_enviados, respuesta: rG2,
+    };
+
+    // h) Con la cohorte llena, alguien se retira (el equipo mueve su negocio a «No continúa»): entra una persona más, y solo una.
+    await sim('POST', '/__sim/reloj', { ahora: '2027-02-16T14:00:00.000Z' });
+    await dejarLibres(codigoC, 0);
+    const p8 = persona(8, codigoC);
+    const rR1 = await webhook('solicitud', p8);
+    estado = await sim('GET', '/__sim/estado');
+    const negociosDe = (est, correo) => est.hubspot.negocios.filter((n) => String(n.properties.clave_solicitud || '').startsWith(correo + '|'));
+    const inscritosAntesR = inscritosEn(estado, codigoC).length;
+    await sim('POST', '/__sim/hubspot/negocios/' + negociosDe(estado, p5.correo)[0].id + '/etapa', { etapa: etapaRetirado, fecha: '2027-02-16T15:00:00.000Z' });
+    await esperar(RETRASO_BUSQUEDA_MS + 200);
+    const rR2 = await webhook('solicitud', p8);
+    const rR3 = await webhook('solicitud', persona(9, codigoC));
+    estado = await sim('GET', '/__sim/estado');
+    bordes.retirado_libera_cupo = {
+      ok: rR1.estado === 'en_revision' && (rR1.motivos || []).includes('cohorte_sin_cupo') && rR2.estado === 'recibida' && rR2.duplicado === false
+        && rR3.estado === 'en_revision' && (rR3.motivos || []).includes('cohorte_sin_cupo') && ocupanEn(estado, codigoC) === Number(cohorteDe(estado, codigoC).fields.Cupos)
+        && inscritosEn(estado, codigoC).length === inscritosAntesR + 1 && negociosDe(estado, p8.correo).length === 1 && confirmacionesDe(p8.correo) === 1,
+      con_la_cohorte_llena: rR1.estado, tras_el_retiro: rR2.estado, la_siguiente: rR3.estado,
+      filas_en_airtable: inscritosEn(estado, codigoC).length, ocupan_cupo: ocupanEn(estado, codigoC), cupos: Number(cohorteDe(estado, codigoC).fields.Cupos),
+    };
+
+    // i) Quien se retiró se inscribe otra vez: va a revisión con su motivo. No se le abre el negocio solo ni recibe otro correo.
+    const confAntesI = confirmacionesDe(p5.correo);
+    const rI = await webhook('solicitud', p5);
+    estado = await sim('GET', '/__sim/estado');
+    const enColaI = tabla(estado, 'Revision_manual').filter((r) => r.fields.Correo === p5.correo && r.fields.Motivo === 'se_habia_retirado').length;
+    const negociosI = negociosDe(estado, p5.correo);
+    bordes.retirado_vuelve = {
+      ok: rI.estado === 'en_revision' && JSON.stringify(rI.motivos) === JSON.stringify(['se_habia_retirado']) && enColaI === 1 && negociosI.length === 1 && negociosI[0].properties.dealstage === etapaRetirado && confirmacionesDe(p5.correo) === confAntesI,
+      respuesta: rI.estado, motivos: rI.motivos || [], en_revision_manual: enColaI, negocios: negociosI.length, etapa: negociosI[0].properties.dealstage, correos_nuevos: confirmacionesDe(p5.correo) - confAntesI,
     };
 
     const bordesOk = Object.values(bordes).every((b) => b.ok);

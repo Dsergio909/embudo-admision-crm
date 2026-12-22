@@ -41,10 +41,11 @@ export const PUERTO_INTERMEDIARIO = 5712;
 const V = '2026-09';
 
 // Llamadas por camino sin reintentos, contadas en los nodos de workflows/01_entrada.json.
+// «sin_cupo» es con nadie retirado en esa cohorte; si hay alguno, va una más a Airtable.
 export const ESTIMADO_POR_CAMINO = {
   nueva: { airtable: 4, hubspot: 4 },
   repetida: { airtable: 3, hubspot: 3 },
-  sin_cupo: { airtable: 3, hubspot: 1 },
+  sin_cupo: { airtable: 3, hubspot: 2 },
   revision_manual: { airtable: 1, hubspot: 0 },
 };
 

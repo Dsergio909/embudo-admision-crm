@@ -150,6 +150,7 @@ function correo(f, nombre, posicion) {
 }
 
 const PRIMERA = CONFIG.etapas[0];
+const RETIRADO = CONFIG.etapas.find((e) => e.clave === 'no_continua').hubspot_id;
 const ABIERTAS = CONFIG.etapas.filter((e) => e.abierta).map((e) => e.hubspot_id);
 const PROPS_NEGOCIO = ['dealname', 'dealstage', 'pipeline', 'createdate', 'clave_solicitud', 'recordatorios_enviados', 'ultimo_recordatorio'];
 const PROPS_FECHAS_ABIERTAS = ABIERTAS.map((id) => 'hs_v2_date_entered_' + id);
@@ -171,12 +172,13 @@ return [{ json: { ...resultado, recibida: new Date().toISOString() } }];
 
   // Camino de revisión manual (datos inválidos o cohorte sin cupo)
   code(f, 'Preparar revisión', [1100, Y + 420], ['reglas'], `
-// Llega de la validación (datos inválidos o sin autorización) o de la revisión del cupo.
+// Llega de la validación (datos inválidos o sin autorización), de la revisión del cupo o de quien se había retirado.
 const v = $('Revisar cupo').isExecuted ? $('Revisar cupo').first().json : $('Validar y normalizar').first().json;
-const motivos = v.motivos || [];
+const volvio = $('¿Se había retirado?').isExecuted;
+const motivos = volvio ? ['se_habia_retirado'] : v.motivos || [];
 const sinAutorizacion = motivos.includes('sin_autorizacion');
 const fila = {
-  Clave: v.clave_revision,
+  Clave: volvio ? 'retirado-' + huella(v.clave_solicitud) : v.clave_revision,
   Motivo: motivos.join(', '),
   Detalle: motivos.map(textoMotivo).join(' '),
   Correo: sinAutorizacion ? '' : (v.datos && v.datos.correo) || '',
@@ -266,6 +268,8 @@ return [{ json: {
   motivos: hayCupo ? [] : ['cohorte_sin_cupo'],
   clave_revision: hayCupo ? null : 'cupo-' + huella(v.clave_solicitud),
   cohorte_id: cohorte.id,
+  inscritos: inscritos.length,
+  cupos: Number(cohorte.fields.Cupos || 0),
   curso: cohorte.fields.Curso || '',
   inicio: cohorte.fields.Inicio || '',
   busqueda_contacto: { filterGroups: [{ filters: [{ propertyName: 'email', operator: 'EQ', value: d.correo }] }], properties: ['email', 'calificacion'], limit: 1 },
@@ -279,6 +283,19 @@ return [{ json: {
     metodo: 'POST', servicio: 'hubspot', ruta: '/crm/objects/2026-09/deals/batch/read', cuerpo: "={{ JSON.stringify($('Revisar cupo').first().json.lectura_negocio) }}",
   });
   si(f, '¿Ya tenía negocio?', [1760, Y + 100], "={{ ($json.results || []).length > 0 && Boolean($('Revisar cupo').first().json.cohorte_id) }}");
+  // Quien se retira sigue con su fila en Airtable. Antes de decir «sin cupo» se descuentan los que están en
+  // «No continúa» en HubSpot y todavía tienen la fila en esta cohorte (si el equipo ya la quitó, no se cuentan dos veces).
+  // Van los más nuevos primero y como mucho 100: si faltara alguno, la solicitud va a revisión, no entra de más.
+  http(f, 'HubSpot: negocios retirados', [1540, Y + 300], {
+    metodo: 'POST', servicio: 'hubspot', ruta: '/crm/objects/2026-09/deals/search',
+    cuerpo: "={{ JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'dealstage', operator: 'EQ', value: '" + RETIRADO + "' }, { propertyName: 'pipeline', operator: 'EQ', value: $env.HUBSPOT_PIPELINE_ID }] }], properties: ['clave_solicitud', 'dealstage'], sorts: [{ propertyName: 'createdate', direction: 'DESCENDING' }], limit: 200 }) }}",
+  });
+  si(f, '¿Hay retirados en la cohorte?', [1760, Y + 300], "={{ ($json.results || []).some((n) => String(n.properties.clave_solicitud || '').endsWith('|' + $('Revisar cupo').first().json.datos.cohorte)) }}");
+  http(f, 'Airtable: filas de retirados', [1980, Y + 300], {
+    metodo: 'GET', servicio: 'airtable', ruta: '/Aspirantes',
+    query: [['filterByFormula', "={{ 'OR(' + $json.results.map((n) => String(n.properties.clave_solicitud || '')).filter((c) => c.endsWith('|' + $('Revisar cupo').first().json.datos.cohorte)).slice(0, 100).map((c) => \"{Solicitud}='\" + c.replace(/[\\\\']/g, '') + \"'\").join(',') + ')' }}"]],
+  });
+  si(f, '¿Se liberó un cupo?', [2200, Y + 300], "={{ $('Revisar cupo').first().json.inscritos - ($json.records || []).filter((r) => (r.fields.Cohorte || []).includes($('Revisar cupo').first().json.cohorte_id)).length < $('Revisar cupo').first().json.cupos }}");
   http(f, 'HubSpot: buscar contacto por correo', [1540, Y - 200], {
     metodo: 'POST', servicio: 'hubspot', ruta: '/crm/objects/2026-09/contacts/search', cuerpo: "={{ JSON.stringify($('Revisar cupo').first().json.busqueda_contacto) }}",
   });
@@ -323,6 +340,9 @@ return [{ json: {
     metodo: 'POST', servicio: 'hubspot', ruta: '/crm/objects/2026-09/deals/batch/read', cuerpo: '={{ JSON.stringify($json.lectura_negocio) }}',
   });
   si(f, '¿Ya tiene negocio?', [2860, Y - 200], '={{ ($json.results || []).length > 0 }}');
+  // Alguien que se retiró y se inscribe otra vez no es un «ya teníamos tu solicitud»: su negocio está cerrado y
+  // nadie lo vería. Va a la cola para que una persona decida si vuelve a abrirlo.
+  si(f, '¿Se había retirado?', [3080, Y - 300], "={{ $json.results[0].properties.dealstage === '" + RETIRADO + "' }}");
   http(f, 'HubSpot: crear negocio', [3080, Y - 100], {
     metodo: 'POST', servicio: 'hubspot', ruta: '/crm/objects/2026-09/deals',
     cuerpo: "={{ JSON.stringify(Object.assign({}, $('Contacto listo').first().json.negocio, { properties: Object.assign({}, $('Contacto listo').first().json.negocio.properties, { pipeline: $env.HUBSPOT_PIPELINE_ID }) })) }}",
@@ -412,7 +432,15 @@ return [{ json: { respuesta: {
   f.unir('HubSpot: ¿negocio de antes?', '¿Ya tenía negocio?', 0);
   f.unir('HubSpot: ¿negocio de antes?', 'Fallo técnico', 1);
   f.unir('¿Ya tenía negocio?', 'HubSpot: buscar contacto por correo', 0);
-  f.unir('¿Ya tenía negocio?', 'Preparar revisión', 1);
+  f.unir('¿Ya tenía negocio?', 'HubSpot: negocios retirados', 1);
+  f.unir('HubSpot: negocios retirados', '¿Hay retirados en la cohorte?', 0);
+  f.unir('HubSpot: negocios retirados', 'Fallo técnico', 1);
+  f.unir('¿Hay retirados en la cohorte?', 'Airtable: filas de retirados', 0);
+  f.unir('¿Hay retirados en la cohorte?', 'Preparar revisión', 1);
+  f.unir('Airtable: filas de retirados', '¿Se liberó un cupo?', 0);
+  f.unir('Airtable: filas de retirados', 'Fallo técnico', 1);
+  f.unir('¿Se liberó un cupo?', 'HubSpot: buscar contacto por correo', 0);
+  f.unir('¿Se liberó un cupo?', 'Preparar revisión', 1);
   f.unir('HubSpot: buscar contacto por correo', '¿Ya existe el contacto?', 0);
   f.unir('HubSpot: buscar contacto por correo', 'Fallo técnico', 1);
   f.unir('¿Ya existe el contacto?', 'HubSpot: actualizar contacto', 0);
@@ -427,7 +455,9 @@ return [{ json: { respuesta: {
   f.unir('Contacto listo', 'Fallo técnico', 1);
   f.unir('HubSpot: buscar negocio por clave', '¿Ya tiene negocio?', 0);
   f.unir('HubSpot: buscar negocio por clave', 'Fallo técnico', 1);
-  f.unir('¿Ya tiene negocio?', 'Negocio listo', 0);
+  f.unir('¿Ya tiene negocio?', '¿Se había retirado?', 0);
+  f.unir('¿Se había retirado?', 'Preparar revisión', 0);
+  f.unir('¿Se había retirado?', 'Negocio listo', 1);
   f.unir('¿Ya tiene negocio?', 'HubSpot: crear negocio', 1);
   f.unir('HubSpot: crear negocio', 'Negocio listo', 0);
   f.unir('HubSpot: crear negocio', 'HubSpot: releer negocio por clave', 1);
