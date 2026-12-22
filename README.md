@@ -79,7 +79,7 @@ npm test          # 80 pruebas, tarda unos segundos
 npm run e2e       # la prueba completa con n8n de verdad
 ```
 
-Ojo con el tiempo: la primera vez `npx` descarga n8n 2.49.9 y, con la caché vacía, la prueba completa tardó unos 8 minutos en mi PC (n8n quedó listo a los 389 segundos). Después, `npm run e2e` depende de qué tan ocupado esté el PC: el 14-dic-2026 tardó 245 segundos; la última tardó 767 segundos, con el procesador al 100 % por otros programas (`resultados/e2e_ultimo.json`).
+Ojo con el tiempo: la primera vez `npx` descarga n8n 2.49.9 y, con la caché vacía, la prueba completa tardó unos 8 minutos en mi PC (n8n quedó listo a los 389 segundos). Después, `npm run e2e` depende de qué tan ocupado esté el PC: el 14-dic-2026 tardó 245 segundos; el 22-dic-2026, con el procesador al 100 % por otros programas, llegó a 767, y la última tardó 335 segundos (`resultados/e2e_ultimo.json`).
 
 Para usar el formulario a mano:
 
@@ -93,7 +93,7 @@ Puertos que usa: 5680 (n8n), 5700 (proceso interno de n8n), 5710 (simulador), 57
 
 ## Fase B: cuentas reales
 
-> Los flujos que corrieron aquí son los del 14-dic-2026. El 22-dic-2026 les agregué qué hacer con quien se retira (abajo, en «Algunas decisiones»). **Eso se probó solo en el simulador.**
+> Los flujos que corrieron aquí son los del 14-dic-2026. El 22-dic-2026 les agregué qué hacer con quien queda en «No continúa» (abajo, en «Algunas decisiones»). **Eso se probó solo en el simulador.**
 
 **Contra las cuentas reales corrieron, el 14-dic-2026, dos pilotos de una solicitud (el primero falló y el segundo pasó) y después la tanda de 11 solicitudes con seguimiento, reporte y cuadre, que pasó.** El 14-dic-2026, el primer piloto con S004 (válida, se esperaba «nueva») quedó en revisión como error técnico. La causa: HubSpot responde 400 `VALIDATION_ERROR` / `INVALID_EMAIL` al crear un contacto con un correo `@ejemplo.test`; el simulador sí lo aceptaba. Es una diferencia entre el simulador y la API real, y la atrapó el piloto. El flujo hizo lo que tenía que hacer con ese fallo: reintentó, intentó actualizar por correo (404, porque el contacto no existe) y dejó la solicitud en `Revision_manual` con el detalle del error. No se creó ningún contacto ni negocio.
 
@@ -134,7 +134,7 @@ Lo que cuida:
 - Apaga n8n, el receptor y el intermediario al terminar, también si algo falla.
 - Escribe el resumen en `resultados/fase_b_<fecha>.json` (contra el simulador, `fase_b_simulador_<fecha>.json`). Por cada solicitud anota el código de respuesta, el camino (nueva, repetida, sin cupo o revisión manual) y las llamadas a cada API. De cada respuesta que no fue 2xx anota el método, la ruta sin datos de la cuenta, el código, y la `category` y el `message` del error con los correos tapados; nunca cabeceras ni lo que se envió. Las claves, la base de Airtable y los números largos salen enmascarados, y no imprime variables de entorno.
 
-Llamadas por solicitud, sin reintentos, contadas en `workflows/01_entrada.json`: nueva, 4 de Airtable y 4 de HubSpot; repetida, 3 y 3; sin cupo, 3 y 2 (4 y 2 si alguien se retiró de esa cohorte); a revisión, 1 y 0. En el simulador medí las de nueva, repetida y revisión, y dieron eso; la de sin cupo no la medí. Cada nodo reintenta hasta 3 veces y cada intento cuenta. El plan gratis de Airtable da 1.000 llamadas al mes, según la información que tengo; no lo he confirmado en su página.
+Llamadas por solicitud, sin reintentos, contadas en `workflows/01_entrada.json`: nueva, 4 de Airtable y 4 de HubSpot (5 y 6 si toma el cupo de alguien que quedó en «No continúa»); repetida, 3 y 3; sin cupo, 3 y 2 (4 y 2 si alguien de esa cohorte quedó en «No continúa»); a revisión por datos, 1 y 0; quien estaba en «No continúa» y vuelve, 3 y 3. En el simulador medí la nueva con cupo libre, la repetida y la revisión por datos, y dieron eso; las demás no las medí. Cada nodo reintenta hasta 3 veces y cada intento cuenta. El plan gratis de Airtable da 1.000 llamadas al mes, según la información que tengo; no lo he confirmado en su página.
 
 Contra el simulador, el 14-dic-2026, con n8n 2.49.9 (`resultados/fase_b_simulador_2026-12-14.json`):
 - Piloto con S004: entró como nueva, con 4 llamadas a HubSpot y 4 a Airtable, y 1 correo de confirmación.
@@ -143,7 +143,7 @@ Contra el simulador, el 14-dic-2026, con n8n 2.49.9 (`resultados/fase_b_simulado
 
 ## Qué probé y cómo
 
-Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`, que los escriben las pruebas. La última prueba completa (`npm run e2e`) es del 22-dic-2026, con el código del commit f5690ba, que ya incluye lo de quien se retira. Con n8n 2.49.9: 60 de 60 filas como se esperaba y 46 cifras comparadas con 0 diferencias. Esa prueba es contra el simulador local, no contra cuentas reales.
+Todo sale de `resultados/e2e_ultimo.json` y `resultados/formulario_a_mano.json`, que los escriben las pruebas. La última prueba completa (`npm run e2e`) es del 22-dic-2026, con el código del commit e4c59f8, que ya incluye lo de quien queda en «No continúa». Con n8n 2.49.9: 60 de 60 filas como se esperaba y 46 cifras comparadas con 0 diferencias. Esa prueba es contra el simulador local, no contra cuentas reales.
 
 **Las 60 solicitudes.** `datos/solicitudes_ficticias.csv` trae 60 filas en formato español (punto y coma y fechas dd/mm/aaaa, como sale de Excel) y una columna `esperado` con lo que debe pasar con cada una. La prueba las manda una por una por el webhook y revisa la respuesta, HubSpot, Airtable y la bandeja de correo:
 - 38 nuevas: 38 contactos, 38 negocios asociados, 38 filas en Airtable y 38 correos.
@@ -191,12 +191,12 @@ Algunas decisiones:
 - **Si algo falla, la solicitud no se pierde:** queda en revisión con el motivo y la persona ve en pantalla que una persona la va a revisar. Si la vuelve a mandar y ya entra, le llega su confirmación.
 - **n8n atiende una solicitud a la vez** (`N8N_CONCURRENCY_PRODUCTION_LIMIT=1`). Airtable no tiene transacciones: sin eso, dos personas que piden el último cupo al mismo tiempo lo verían libre y entrarían las dos.
 - **En Airtable hay una fila por solicitud** (correo y cohorte), igual que el negocio en HubSpot. Si alguien se inscribe en dos cohortes, ocupa un cupo en cada una.
-- **Quien se retira deja libre su cupo.** Retirarse es que el equipo pase el negocio a «No continúa» en HubSpot. Su fila sigue en Airtable, así que la cohorte puede mostrar más inscritos que cupos: al revisar el cupo, el flujo descuenta a los retirados. Si esa persona se inscribe otra vez, va a la cola con el motivo «Se había retirado de esta cohorte y volvió a pedir cupo» y alguien decide si le vuelve a abrir el negocio. Antes el retirado seguía ocupando el cupo y, si volvía, recibía «Ya teníamos tu solicitud» sin que nadie se enterara. Lo cambié el 22-dic-2026, después de la corrida con cuentas reales, y se probó solo en el simulador.
+- **Quien queda en «No continúa» deja libre su cupo.** A esa etapa de HubSpot pasa el equipo a quien se retira y a quien no fue admitido, y el flujo trata a los dos igual. Su fila sigue en Airtable, así que la cohorte puede mostrar más inscritos que cupos: al revisar el cupo, el flujo los descuenta. Si esa persona se inscribe otra vez, va a la cola con el motivo «Ya había una solicitud cerrada para esta cohorte» y alguien decide si le vuelve a abrir el negocio. Antes esa persona seguía ocupando el cupo y, si volvía, recibía «Ya teníamos tu solicitud» sin que nadie se enterara. Lo cambié el 22-dic-2026, después de la corrida con cuentas reales, y se probó solo en el simulador.
 
 ## Lo que todavía no
 
 - **Con cuentas reales solo corrió una tanda corta, en un solo día** (ver «Fase B»): 13 envíos entre los pilotos y la tanda, de 12 solicitudes distintas (una se envió dos veces, una vez en cada piloto). No han corrido contra las cuentas reales el camino «sin cupo», un recordatorio de verdad (necesita negocios con más de 3 días quietos), el cambio de etapa a mano ni las conversiones y medianas del reporte (todo quedó en la primera etapa). Lo armé leyendo la documentación oficial, pero hay cosas que la documentación no dice y están marcadas como sin confirmar en [simulador/CONTRATO.md](simulador/CONTRATO.md). Por ejemplo, el nombre exacto de las propiedades con la fecha de entrada a cada etapa, o si el plan gratis de HubSpot deja crear una propiedad única.
-- **El cupo que deja un retirado no se ofrece solo.** Lo toma la siguiente persona que mande la ficha. A quien ya estaba en la cola por «sin cupo» hay que avisarle a mano. El flujo mira los 200 negocios retirados más nuevos: si faltara alguno, la solicitud va a revisión, no entra de más.
+- **El cupo que se libera no se ofrece solo.** Lo toma la siguiente persona que mande la ficha. A quien ya estaba en la cola por «sin cupo» hay que avisarle a mano. El flujo mira los 200 negocios más nuevos que estén en «No continúa»: si faltara alguno, la solicitud va a revisión, no entra de más.
 - **El webhook no tiene protección contra spam.** Cualquiera que conozca la dirección puede mandar solicitudes. Para publicarlo haría falta un captcha o un límite por dirección.
 - **La cola de revisión no se cierra sola.** Si una solicitud falló y luego entró bien, su fila en `Revision_manual` sigue como pendiente.
 - **Un correo que falla se reintenta, pero no solo.** El recordatorio vuelve a salir en la siguiente corrida y el resumen en otra corrida del mismo día. La confirmación queda pendiente en Airtable y sale cuando la persona reenvía la ficha; mientras tanto ve que su solicitud quedó en revisión, aunque ya está en el CRM. Si el correo sale pero falla la anotación de después, la persona puede recibir ese correo dos veces: preferí eso a que no le llegue.
@@ -208,7 +208,7 @@ Algunas decisiones:
 - **La base de n8n guarda restos hasta que se compacta.** En la prueba la compacto con n8n apagado. En producción habría que hacerlo con regularidad, o activar `DB_SQLITE_VACUUM_ON_STARTUP`, que n8n trae para compactar al arrancar (no lo probé), o usar otra base de datos con el disco cifrado.
 - **El seguimiento lee los negocios una vez al día.** No usa los avisos en tiempo real de HubSpot.
 - **Los flujos diarios leen de a 20 negocios por página y como mucho 50 páginas.** Con más de 1.000 negocios en el pipeline (o más de 1.000 abiertos, en el seguimiento), el flujo se detiene con un error que lo dice (no sigue con menos) y hay que subir `limit` y `maxRequests` en `scripts/construir_flujos.mjs`.
-- **No sé cuántas llamadas a Airtable aguanta una cuenta gratis.** Sin reintentos, cada solicitud nueva que entra usa 4 llamadas y los flujos diarios hasta 3 al día. El tope de llamadas del plan gratis no lo he confirmado.
+- **No sé cuántas llamadas a Airtable aguanta una cuenta gratis.** Sin reintentos, cada solicitud nueva que entra usa 4 llamadas (5 si toma un cupo que quedó libre) y los flujos diarios hasta 3 al día. El tope de llamadas del plan gratis no lo he confirmado.
 - **n8n por npm ya no es la forma recomendada.** Al bajarlo, npm avisa que el paquete está marcado como obsoleto desde la versión 3, que solo recibe arreglos de seguridad y que se use la imagen oficial de Docker. Aquí uso la 2.49.9 por npx porque corre sin instalar nada.
 
 ## Sobre cómo lo hice

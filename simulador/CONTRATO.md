@@ -47,7 +47,7 @@ Comprobado contra una cuenta gratis real el 14-dic-2026 (una llamada cada uno):
 - Que la cuenta gratis permita crear la propiedad única `clave_solicitud`.
 - Que la cuenta gratis deje cambiar las etapas del pipeline por la API (`PUT`). Si no deja, `preparar_hubspot.mjs` explica cómo mapear las etapas que ya existen en `config/etapas.json`. El `PUT` reemplaza todas las etapas: en el pipeline `default` (el de ventas de una cuenta real) el script no lo hace sin la bandera `--reemplazar-etapas-de-default`.
 - Que la cuenta gratis tenga un solo pipeline de negocios. El simulador rechaza el segundo con 403.
-- La búsqueda de negocios por etapa con `sorts` por `createdate`, que usa el flujo 01 desde el 22-dic-2026 para descontar a los retirados. Solo ha corrido en el simulador.
+- La búsqueda de negocios por etapa con `sorts` por `createdate`, que usa el flujo 01 desde el 22-dic-2026 para descontar a quienes están en «No continúa». Solo ha corrido en el simulador.
 - Cuánto tarda de verdad la búsqueda en ver un registro nuevo. El simulador usa 1 segundo en la prueba de punta a punta.
 
 ## Airtable
